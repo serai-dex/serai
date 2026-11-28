@@ -1,4 +1,4 @@
-use alloc::{vec, vec::Vec};
+use alloc::vec;
 
 use ff::PrimeFieldBits;
 use group::Group;
@@ -12,7 +12,6 @@ pub(crate) fn pippenger_vartime<G: Group<Scalar: PrimeFieldBits>>(
   window: u8,
 ) -> G {
   let bits = prep_bits(pairs, window);
-  let negated = pairs.iter().map(|pair| -pair.1).collect::<Vec<_>>();
 
   let mut res = G::identity();
   for n in (0 .. bits[0].len()).rev() {
@@ -27,7 +26,7 @@ pub(crate) fn pippenger_vartime<G: Group<Scalar: PrimeFieldBits>>(
     for p in 0 .. bits.len() {
       let (magnitude, negative) = split_digit(bits[p][n]);
       if magnitude != 0 {
-        let point = if negative == 1 { negated[p] } else { pairs[p].1 };
+        let point = if negative == 1 { -pairs[p].1 } else { pairs[p].1 };
         if let Some(bucket) = buckets[magnitude].as_mut() {
           *bucket += point;
         } else {
