@@ -7,6 +7,8 @@ use crate::{prep_bits, split_digit};
 
 // Pippenger's algorithm for multiexponentiation, as published in the SIAM Journal on Computing
 // DOI: 10.1137/0209022
+// Botrel and El Housni's signed digits, which halve the buckets, as published in IACR TCHES
+// DOI: 10.46586/tches.v2023.i3.504-521
 pub(crate) fn pippenger_vartime<G: Group<Scalar: PrimeFieldBits>>(
   pairs: &[(G::Scalar, G)],
   window: u8,
