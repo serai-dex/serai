@@ -3,7 +3,7 @@ use alloc::vec;
 use ff::PrimeFieldBits;
 use group::Group;
 
-use crate::{prep_bits, split_digit};
+use crate::{prep_bits_vartime, split_digit};
 
 // Pippenger's algorithm for multiexponentiation, as published in the SIAM Journal on Computing
 // DOI: 10.1137/0209022
@@ -13,7 +13,7 @@ pub(crate) fn pippenger_vartime<G: Group<Scalar: PrimeFieldBits>>(
   pairs: &[(G::Scalar, G)],
   window: u8,
 ) -> G {
-  let bits = prep_bits(pairs, window);
+  let bits = prep_bits_vartime(pairs, window);
 
   let mut res = G::identity();
   for n in (0 .. bits[0].len()).rev() {

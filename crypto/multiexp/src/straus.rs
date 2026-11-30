@@ -6,7 +6,7 @@ use subtle::{ConstantTimeEq as _, ConditionallySelectable};
 use ff::PrimeFieldBits;
 use group::Group;
 
-use crate::{prep_bits, split_digit};
+use crate::{prep_bits, prep_bits_vartime, split_digit};
 
 // Create tables for every included point of size 2^(window - 1) + 1
 fn prep_tables<G: Group>(pairs: &[(G::Scalar, G)], window: u8) -> Vec<Vec<G>> {
@@ -60,7 +60,7 @@ pub(crate) fn straus_vartime<G: Group<Scalar: PrimeFieldBits>>(
   pairs: &[(G::Scalar, G)],
   window: u8,
 ) -> G {
-  let groupings = prep_bits(pairs, window);
+  let groupings = prep_bits_vartime(pairs, window);
   let tables = prep_tables(pairs, window);
 
   let mut res: Option<G> = None;

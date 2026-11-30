@@ -98,6 +98,43 @@ mod underlying {
     groupings
   }
 
+  // `prep_bits` for multiexponentiations in variable time
+  // This MUST NOT be used for constant-time multiexponentiations
+  pub(crate) fn prep_bits_vartime<G: Group<Scalar: PrimeFieldBits>>(
+    pairs: &[(G::Scalar, G)],
+    window: u8,
+  ) -> Vec<Vec<u16>> {
+    let w_usize = usize::from(window);
+    let digits =
+      (usize::try_from(<G::Scalar as ff::PrimeField>::NUM_BITS).unwrap() + 1).div_ceil(w_usize);
+    let half = 1 << (window - 1);
+    let mask = (1 << window) - 1;
+
+    let mut words = vec![0u64; ((digits * w_usize) / 64) + 2];
+    pairs
+      .iter()
+      .map(|(scalar, _)| {
+        for (word, bits) in words.iter_mut().zip(scalar.to_le_bits().chunks(64)) {
+          *word = bitvec::field::BitField::load_le(bits);
+        }
+        let mut carry = 0;
+        let grouping = (0 .. digits)
+          .map(|d| {
+            let (word, shift) = ((d * w_usize) / 64, (d * w_usize) % 64);
+            let bits = (u128::from(words[word]) | (u128::from(words[word + 1]) << 64)) >> shift;
+            let mut value = carry + u16::try_from(bits & mask).unwrap();
+            carry = (value + (half - 1)) >> window;
+            value = value.wrapping_sub(carry << window);
+            let negative = value >> 15;
+            (((value ^ negative.wrapping_neg()) + negative) << 1) | negative
+          })
+          .collect();
+        debug_assert_eq!(carry, 0);
+        grouping
+      })
+      .collect()
+  }
+
   // The magnitude of a digit from `prep_bits`, and `1` if it's negative
   pub(crate) fn split_digit(digit: u16) -> (usize, u16) {
     (usize::from(digit >> 1), digit & 1)
