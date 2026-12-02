@@ -27,16 +27,32 @@ impl<A> ZeroizingAlloc<A> {
 
 unsafe impl<A: Allocator> Allocator for ZeroizingAlloc<A> {
   fn allocate(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
-    self.0.allocate(layout)
+    let memory = self.0.allocate(layout)?;
+
+    /*
+      [`Allocator::allocate`] MAY return more memory than requested. Then,
+      [`Allocator::deallocate`] requires that the layout deallocated with be of any size between
+      the size of the layout allocated with _and the size of the memory actually allocated_.
+
+      We require the size of the layout deallocated with be complete to the entire allocation. To
+      enforce this, we always 'allocate' an amount of memory of size exactly equal to the layout
+      allocated with. This is by truncating any extra memory, ignoring it.
+
+      Note `slice_from_raw_parts` takes the _amount of elements_, while the size is in _bytes_.
+      This works here as this slice's elements are each one byte in size (as they're `u8`).
+
+      SAFETY: `NonNull::<[u8]>` cast to `NonNull::<u8>`
+
+      SAFETY: `<A as Allocator>::allocate` MUST meet the size and alignment guarantees of `layout`,
+      so this slice is _at least_ this size.
+    */
+    // TODO: `NonNull::<[u8]>::as_non_null_ptr`
+    Ok(NonNull::slice_from_raw_parts(memory.cast::<u8>(), layout.size()))
   }
 
   unsafe fn deallocate(&self, mut ptr: NonNull<u8>, layout: Layout) {
     slice::from_raw_parts_mut(ptr.as_mut(), layout.size()).zeroize();
     self.0.deallocate(ptr, layout);
-  }
-
-  fn allocate_zeroed(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
-    self.0.allocate_zeroed(layout)
   }
 }
 

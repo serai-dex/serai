@@ -1,6 +1,6 @@
 [package]
 name = "zalloc"
-version = "0.1.0"
+version = "0.1.1"
 description = "An allocator which zeroizes all memory on deallocation"
 license = "MIT"
 repository = "https://github.com/serai-dex/serai/tree/develop/common/zalloc"
