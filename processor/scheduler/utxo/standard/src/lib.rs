@@ -115,7 +115,7 @@ impl<S: ScannerFeed, P: TransactionPlanner<S, ()>> Scheduler<S, P> {
 
       // If these payments are worth less than the operating costs, immediately drop them
       let payments_value = payments.iter().map(|payment| payment.balance().amount.0).sum::<u64>();
-      if payments_value <= *operating_costs {
+      if (!payments.is_empty()) && (payments_value <= *operating_costs) {
         *operating_costs -= payments_value;
         Db::<S>::set_operating_costs(txn, coin, Amount(*operating_costs));
 
@@ -619,7 +619,6 @@ mod fulfill {
   }
 
   #[tokio::test]
-  #[ignore = "fulfillable_payments infinite loops in this test"]
   async fn payments_stay_queued_if_outputs_not_enough() {
     let mut db = MemDb::new();
     let mut txn = db.txn();
@@ -1059,7 +1058,6 @@ mod fulfillable_payments {
   }
 
   #[test]
-  #[ignore = "fulfillable_payments infinite loops in this test"]
   fn first_payment_over_budget_returns_nothing() {
     let (fulfilled, queue_after, operating_costs_after) =
       run(&[payment(0, 500), payment(1, 50)], 0, 100);

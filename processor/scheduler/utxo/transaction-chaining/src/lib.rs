@@ -145,7 +145,7 @@ impl<S: ScannerFeed, P: TransactionPlanner<S, EffectedReceivedOutputs<S>>> Sched
 
       // If these payments are worth less than the operating costs, immediately drop them
       let payments_value = payments.iter().map(|payment| payment.balance().amount.0).sum::<u64>();
-      if payments_value <= *operating_costs {
+      if (!payments.is_empty()) && (payments_value <= *operating_costs) {
         *operating_costs -= payments_value;
         Db::<S>::set_operating_costs(txn, coin, Amount(*operating_costs));
 
