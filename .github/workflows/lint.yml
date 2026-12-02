@@ -126,7 +126,7 @@ jobs:
         uses: ./.github/actions/cargo-install
         with:
           crate: cargo-deny
-          version: 0.22.0
+          version: 0.22.2
 
       - name: Run cargo deny
         run: cargo deny -L error --all-features check --hide-inclusion-graph
@@ -160,7 +160,7 @@ jobs:
         with:
           crate: forge
           git: https://github.com/foundry-rs/foundry
-          revision: 083e22994195d6a7e3ad3104d0b57f478c9b9062 # 1.10.0
+          revision: 7c15a1dd0ca75f2b4d6d7961ac55aacbe5cf6378 # 1.10.1
           no-cache: true
 
       - name: Run forge fmt
@@ -296,7 +296,7 @@ jobs:
             cargo +"${LOCKFILE_VERSION}" update -p fs-err@2.0.0 --precise 2.4.0 || true
 
             # Check this lockfile is actually adequate to build this crate
-            cargo +1.100 check
+            cargo +1.100.1 check
 
             # We then find the actual `rust-version` using `cargo-msrv` (again stripping to just the
             # major and minor version).

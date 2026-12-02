@@ -3,7 +3,7 @@
 #![allow(clippy::std_instead_of_alloc, clippy::std_instead_of_core)]
 #![expect(clippy::result_large_err)]
 
-use core::{str::FromStr as _, time::Duration};
+use core::{num::NonZero, str::FromStr as _, time::Duration};
 use std::path::PathBuf;
 
 use zeroize::Zeroizing;
@@ -213,6 +213,9 @@ fn network_configuration(
     idle_connection_timeout: default.idle_connection_timeout,
     max_parallel_downloads: default.max_parallel_downloads,
     max_blocks_per_request: default.max_blocks_per_request,
+
+    light_request_call_workers: NonZero::new(1).unwrap(),
+    light_request_execution_timeout: default.light_request_execution_timeout,
   }
 }
 

@@ -71,7 +71,7 @@ jobs:
         with:
           crate: anvil
           git: https://github.com/foundry-rs/foundry
-          revision: 083e22994195d6a7e3ad3104d0b57f478c9b9062 # 1.10.0
+          revision: 7c15a1dd0ca75f2b4d6d7961ac55aacbe5cf6378 # 1.10.1
           no-cache: true
 
       - name: Run Tests

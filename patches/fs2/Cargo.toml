@@ -1,0 +1,14 @@
+[package]
+name = "fs2"
+version = "0.4.99"
+description = "Replacement for `fs` which uses the `std` impl"
+license = "MIT"
+repository = "https://github.com/serai-dex/serai/tree/develop/patches/fs"
+edition = "2024"
+rust-version = "1.100"
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[workspace]

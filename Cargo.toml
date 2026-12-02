@@ -219,6 +219,7 @@ minimal-ed448 = { path = "crypto/ed448" }
 modular-frost = { path = "crypto/frost" }
 
 # Patches due to `std` now including the required functionality
+fs2 = { path = "patches/fs2" }
 lazy_static = { path = "patches/lazy_static" }
 # This has a non-deprecated `std` alternative since Rust's 2024 edition
 home = { path = "patches/home" }
@@ -251,6 +252,10 @@ option-ext = { path = "patches/option-ext" }
 aurora-engine-modexp = { path = "patches/ethereum/aurora-engine-modexp" }
 # `nonzero_ext` is more than 300 lines when we only need 10
 nonzero_ext = { path = "patches/nonzero_ext" }
+
+# Patch to remove the incorrect AVX-512 backend (RUSTSEC-2026-0620)
+curve25519-dalek-4 = { package = "curve25519-dalek", git = "https://github.com/kayabaNerve/curve25519-dalek", rev = "be0f4602c61182053d32743cd4161cd0ca4bb4f9" }
+curve25519-dalek-5 = { package = "curve25519-dalek", git = "https://github.com/kayabaNerve/curve25519-dalek", rev = "44abebc75bbbe3fd4cfba2b24bc4f01e3618711d" }
 
 # Patch to include `FromUniformBytes<64>` over `Scalar`
 k256 = { git = "https://github.com/kayabaNerve/elliptic-curves", rev = "8293be3f9855eea0936523a9b100f1f69261ea4b" }

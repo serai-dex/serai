@@ -13,6 +13,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.1.4 -> 1.1.5"
 
+[[audits.allocator-api2]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.2.21 -> 0.2.22"
+
 [[audits.alloy-consensus]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -121,6 +126,11 @@ criteria = "safe-to-deploy"
 delta = "0.2.3 -> 0.2.4"
 notes = "I am not convinced `dedup` has a reliable order which is not a footgun."
 
+[[audits.alloy-eip7702]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.6.3 -> 0.6.4"
+
 [[audits.alloy-eip7928]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -179,6 +189,11 @@ delta = "0.4.9 -> 0.4.10"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.4.10 -> 0.4.11"
+
+[[audits.alloy-eip7928]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.4.11 -> 0.4.13"
 
 [[audits.alloy-eips]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -283,6 +298,17 @@ notes = "Solely a version bump"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "2.4.2 -> 2.5.0"
+
+[[audits.alloy-json-rpc]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.5.0 -> 2.7.0"
+
+[[audits.alloy-json-rpc]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.7.0 -> 2.8.0"
+notes = "Solely a version bump"
 
 [[audits.alloy-network]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -588,6 +614,21 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "2.4.2 -> 2.5.0"
 
+[[audits.alloy-rpc-types-debug]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.5.0 -> 2.7.0"
+notes = """
+This changes the `serde` serialization of fields and I'm unsure what behavior
+is expected.
+"""
+
+[[audits.alloy-rpc-types-debug]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.7.0 -> 2.8.0"
+notes = "Solely a version bump"
+
 [[audits.alloy-rpc-types-eth]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -754,6 +795,17 @@ notes = "Solely a version bump"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "2.4.2 -> 2.5.0"
+notes = "Solely a version bump"
+
+[[audits.alloy-signer]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.5.0 -> 2.7.0"
+
+[[audits.alloy-signer]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.7.0 -> 2.8.0"
 notes = "Solely a version bump"
 
 [[audits.alloy-signer-local]]
@@ -937,15 +989,26 @@ criteria = "safe-to-deploy"
 delta = "2.4.2 -> 2.5.0"
 notes = "Solely a version bump"
 
+[[audits.alloy-tx-macros]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.5.0 -> 2.7.0"
+
+[[audits.alloy-tx-macros]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.7.0 -> 2.8.0"
+notes = "Solely a version bump"
+
 [[audits.android_system_properties]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.1.5 -> 0.1.6"
 
-[[audits.anyhow]]
+[[audits.anstyle]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
-delta = "1.0.103 -> 1.0.104"
+delta = "1.0.14 -> 1.0.15"
 
 [[audits.ark-ff]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -980,17 +1043,6 @@ this may be trivially optimized out).
 While I would add such a patch, that wouldn't cover the `array_refs!`,
 `mut_array_refs!` macros.
 """
-
-[[audits.arrayvec]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "0.7.6 -> 0.7.7"
-
-[[audits.arrayvec]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "0.7.7 -> 0.7.8"
-notes = "No functional changes"
 
 [[audits.asn1-rs]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -1129,10 +1181,10 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.8.0 -> 1.8.1"
 
-[[audits.bytes]]
+[[audits.byteorder]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
-delta = "1.12.0 -> 1.12.1"
+delta = "1.5.0 -> 1.5.1"
 
 [[audits.c-kzg]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -1216,16 +1268,6 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "4.6.6 -> 4.6.7"
 
-[[audits.console]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "0.16.3 -> 0.16.4"
-
-[[audits.console]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "0.16.4 -> 0.16.6"
-
 [[audits.const-hex]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -1240,17 +1282,36 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.19.0 -> 1.19.1"
 
+[[audits.const-oid]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.10.2 -> 0.10.3"
+notes = """
+This adds constants to `const-oid/src/db/generated.rs`, which I haven't
+verified the origin of. However, it suggests this crate isn't bootstrapped?
+"""
+
 [[audits.const-random]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 version = "0.1.18"
 notes = "While this is as it says, a separate question is if anyone should use this"
 
+[[audits.const-random]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.1.18 -> 0.1.20"
+
 [[audits.const-random-macro]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 version = "0.1.16"
 notes = "While this is as it says, a separate question is if anyone should use this"
+
+[[audits.const-random-macro]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.1.16 -> 0.1.18"
 
 [[audits.core-json]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -1301,6 +1362,11 @@ criteria = "audited"
 version = "0.5.3"
 notes = "https://www.nccgroup.com/research/public-report-entropyrust-cryptography-review reviewed 0.5.2, with the fixes (and some other, presumably unaudited commits) released with 0.5.3"
 
+[[audits.crypto-bigint]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.7.11 -> 0.7.12"
+
 [[audits.crypto-common]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -1310,6 +1376,11 @@ delta = "0.2.1 -> 0.2.2"
 criteria = "audited"
 version = "0.2.0"
 notes = "`/audits/crypto/Cypher Stack March 2023`"
+
+[[audits.darling_macro]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.23.0 -> 0.24.1"
 
 [[audits.dashmap]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -1353,6 +1424,11 @@ delta = "1.6.1 -> 1.7.0"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.11.2 -> 0.11.3"
+
+[[audits.digest_auth]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.3.1 -> 0.4.0"
 
 [[audits.dirs]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -1478,6 +1554,18 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 version = "1.0.7"
 notes = "I have not confirmed any relation to the algorithm it claims to implement"
+
+[[audits.form_urlencoded]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.2.2 -> 1.2.3"
+notes = """
+The code prior panicked if the start position was out of bounds. The new code
+sets the actual start position to the minimum of the start position argument
+and the string's length, coercing invalid arguments to be valid. I disagree
+with this design decision, but it turns an undocumented panic into a documented
+coercion. It is fine accordingly.
+"""
 
 [[audits.futures]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -1626,11 +1714,6 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.4.4 -> 1.4.5"
 
-[[audits.getrandom]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "0.4.2 -> 0.4.3"
-
 [[audits.glob]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -1640,6 +1723,11 @@ delta = "0.3.3 -> 0.3.4"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 version = "0.16.0"
+
+[[audits.hash-db]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.16.0 -> 0.17.0"
 
 [[audits.hex-conservative]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -1651,11 +1739,6 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 version = "1.1.0"
 notes = "Lacking an exhaustive test for all 256 possible hex sequences"
-
-[[audits.http]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "1.4.2 -> 1.5.0"
 
 [[audits.http-body]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -1750,8 +1833,20 @@ delta = "2.14.1 -> 2.14.2"
 [[audits.itoa]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
-version = "1.0.18"
+version = "1.0.19"
 notes = "For soundness, I have assumed the validity of `div_rem_1e16`"
+
+[[audits.jiff-static]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.0.1 -> 1.0.3"
+notes = "Solely a version bump"
+
+[[audits.jiff-static]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.0.3 -> 1.1.0"
+notes = "Solely a version bump"
 
 [[audits.jni]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -1857,11 +1952,6 @@ criteria = "safe-to-deploy"
 version = "0.14.99"
 notes = "Stub which never compiles to manually trim its subtree from our `Cargo.lock`"
 
-[[audits.libz-sys]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "1.1.30 -> 1.1.31"
-
 [[audits.log]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -1897,6 +1987,11 @@ delta = "0.1.4 -> 0.2.0"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.6.5 -> 0.6.6"
+
+[[audits.memory-db]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.34.0 -> 0.35.0"
 
 [[audits.modular-frost]]
 criteria = "audited"
@@ -2164,26 +2259,6 @@ criteria = "safe-to-deploy"
 version = "0.2.99"
 notes = "MIT re-implementation of the necessary subset of the copyleft `option-ext`"
 
-[[audits.pin-project]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "1.1.11 -> 1.1.12"
-
-[[audits.pin-project]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "1.1.12 -> 1.1.13"
-
-[[audits.pin-project-internal]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "1.1.11 -> 1.1.12"
-
-[[audits.pin-project-internal]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "1.1.12 -> 1.1.13"
-
 [[audits.pin-utils]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -2220,7 +2295,23 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.14.3 -> 0.14.4"
 
+[[audits.prost]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.14.4 -> 0.14.6"
+notes = "Solely a version bump"
+
 [[audits.prost-build]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.14.3 -> 0.14.4"
+
+[[audits.prost-build]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.14.4 -> 0.14.6"
+
+[[audits.prost-derive]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.14.3 -> 0.14.4"
@@ -2228,12 +2319,18 @@ delta = "0.14.3 -> 0.14.4"
 [[audits.prost-derive]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
-delta = "0.14.3 -> 0.14.4"
+delta = "0.14.4 -> 0.14.6"
 
 [[audits.prost-types]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.14.3 -> 0.14.4"
+notes = "Solely a version bump"
+
+[[audits.prost-types]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.14.4 -> 0.14.6"
 notes = "Solely a version bump"
 
 [[audits.quinn-proto]]
@@ -2308,10 +2405,16 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.13.0 -> 1.13.1"
 
-[[audits.regex-automata]]
+[[audits.regex]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
-delta = "0.4.16 -> 0.4.18"
+delta = "1.13.1 -> 1.13.2"
+notes = """
+This transforms `impl Pattern` into `unsafe impl Pattern`, which does mean the
+entire implementation is now subject to additional requirements. This is safe,
+if the prior implementation was safe, and now it's just being correctly marked
+as an `unsafe` block.
+"""
 
 [[audits.revm]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -2745,6 +2848,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "2.1.2 -> 2.1.3"
 
+[[audits.rustc-hash]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.1.3 -> 2.1.4"
+
 [[audits.rustc-hex]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -2789,6 +2897,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.15.0 -> 1.15.1"
 
+[[audits.rustls-pki-types]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.15.1 -> 1.16.0"
+
 [[audits.rustls-webpki]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -2814,6 +2927,11 @@ delta = "0.103.14 -> 0.103.15"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.103.15 -> 0.103.16"
+
+[[audits.rustls-webpki]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.103.16 -> 0.103.17"
 
 [[audits.rustversion]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -2878,6 +2996,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.1.1 -> 1.1.2"
 
+[[audits.serde_spanned]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.1.2 -> 1.1.3"
+
 [[audits.serde_with_macros]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -2913,6 +3036,11 @@ its memory safety.
 Its `Debug` implementation panics with `unreachable` if for a public `struct`,
 which is publicly configurable, it has a non-standard constant as its generic.
 """
+
+[[audits.smallvec]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.16.4 -> 1.16.6"
 
 [[audits.snap]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -2968,6 +3096,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.6.1 -> 1.7.3"
 notes = "Solely a version bump"
+
+[[audits.sync_wrapper]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.0.2 -> 1.0.3"
 
 [[audits.thiserror]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -3064,15 +3197,30 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.1.6+spec-1.1.0 -> 1.1.8+spec-1.1.0"
 
+[[audits.toml]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.1.8+spec-1.1.0 -> 1.2.3+spec-1.1.0"
+
 [[audits.toml_datetime]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.1.1+spec-1.1.0 -> 1.1.2+spec-1.1.0"
 
+[[audits.toml_datetime]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.1.2+spec-1.1.0 -> 1.1.3+spec-1.1.0"
+
 [[audits.toml_edit]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.25.10+spec-1.1.0 -> 0.25.11+spec-1.1.0"
+
+[[audits.toml_edit]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.25.10+spec-1.1.0 -> 0.25.21+spec-1.1.0"
 
 [[audits.toml_edit]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -3109,6 +3257,16 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.1.3+spec-1.1.0 -> 1.1.5+spec-1.1.0"
 
+[[audits.toml_parser]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.1.5+spec-1.1.0 -> 1.1.7+spec-1.1.0"
+
+[[audits.trie-root]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.18.0 -> 0.19.0"
+
 [[audits.tuplex]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -3140,6 +3298,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.10.1 -> 0.10.2"
 
+[[audits.url]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.5.8 -> 2.5.9"
+
 [[audits.want]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-run"
@@ -3162,10 +3325,10 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.2.128 -> 0.2.129"
 
-[[audits.wasm-bindgen-shared]]
+[[audits.wasm-bindgen-macro]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
-delta = "0.2.128 -> 0.2.129"
+delta = "0.2.129 -> 0.2.130"
 
 [[audits.webpki-roots]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -3187,6 +3350,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.0.9 -> 1.0.11"
 
+[[audits.webpki-roots]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.0.11 -> 1.0.12"
+
 [[audits.winnow]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -3201,6 +3369,11 @@ delta = "1.0.2 -> 1.0.3"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.0.3 -> 1.0.4"
+
+[[audits.winnow]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.0.4 -> 1.0.5"
 
 [[audits.wit-bindgen-rust-macro]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -3314,6 +3487,13 @@ criteria = "safe-to-deploy"
 user-id = 55123 # rust-lang-owner
 start = "2025-04-30"
 end = "2027-04-09"
+notes = "Trusted due to rust-lang"
+
+[[trusted.hashbrown]]
+criteria = "safe-to-deploy"
+trusted-publisher = "github:rust-lang/hashbrown"
+start = "2026-11-01"
+end = "2028-10-11"
 notes = "Trusted due to rust-lang"
 
 [[trusted.libc]]

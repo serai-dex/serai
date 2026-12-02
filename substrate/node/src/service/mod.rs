@@ -41,7 +41,7 @@ pub(crate) type Executor = WasmExecutor<
 type FullBackend = sc_service::TFullBackend<Block>;
 pub(crate) type FullClient = sc_service::TFullClient<Block, RuntimeApi, Executor>;
 
-pub(crate) type TransactionPool = sc_transaction_pool::TransactionPoolWrapper<Block, FullClient>;
+pub(crate) type TransactionPool = sc_transaction_pool::TransactionPoolHandle<Block>;
 
 type SelectChain = LongestChain<FullBackend, Block>;
 type GrandpaBlockImport =
@@ -185,16 +185,14 @@ pub(crate) fn new_partial(
 
   let select_chain = LongestChain::new(backend.clone());
 
-  let transaction_pool = Arc::new(
-    sc_transaction_pool::Builder::new(
-      task_manager.spawn_essential_handle(),
-      client.clone(),
-      config.role.is_authority().into(),
-    )
-    .with_options(config.transaction_pool.clone())
-    .with_prometheus(config.prometheus_registry())
-    .build(),
-  );
+  let transaction_pool = sc_transaction_pool::Builder::new(
+    task_manager.spawn_essential_handle(),
+    client.clone(),
+    config.role.is_authority().into(),
+  )
+  .with_options(config.transaction_pool.clone())
+  .with_prometheus(config.prometheus_registry())
+  .build();
 
   let (grandpa_block_import, grandpa_link) = sc_consensus_grandpa::block_import(
     client.clone(),

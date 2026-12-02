@@ -16,7 +16,7 @@ use serai_runtime::SeraiApi as _;
 use jsonrpsee::{types::params::Params, RpcModule};
 
 use sc_client_api::BlockBackend as _;
-use sc_transaction_pool_api::TransactionPool;
+use sc_transaction_pool::FullClientTransactionPool;
 use sc_network::config::MultiaddrWithPeerId;
 
 mod utils;
@@ -33,14 +33,14 @@ mod p2p_validators;
 
 use crate::FullClient;
 
-pub(crate) struct FullDeps<P> {
+pub(crate) struct FullDeps<P: ?Sized> {
   pub(crate) bootnodes: Vec<MultiaddrWithPeerId>,
   pub(crate) client: Arc<FullClient>,
   pub(crate) pool: Arc<P>,
   pub(crate) authority_discovery: Option<sc_authority_discovery::Service>,
 }
 
-pub(crate) fn create_full<P: 'static + TransactionPool<Block = Block>>(
+pub(crate) fn create_full<P: 'static + ?Sized + FullClientTransactionPool<Block>>(
   deps: FullDeps<P>,
 ) -> Result<RpcModule<()>, Box<dyn std::error::Error + Send + Sync>> {
   let FullDeps { bootnodes, client, pool, authority_discovery } = deps;

@@ -2,7 +2,7 @@ use super::*;
 
 pub(crate) fn module(
   client: Arc<FullClient>,
-  pool: Arc<impl 'static + TransactionPool<Block = Block>>,
+  pool: Arc<impl 'static + ?Sized + FullClientTransactionPool<Block>>,
 ) -> Result<RpcModule<impl 'static + Send + Sync>, Box<dyn std::error::Error + Send + Sync>> {
   let mut module = RpcModule::new(client);
 

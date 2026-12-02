@@ -1,14 +1,16 @@
 use crate::Os;
 
-const MIMALLOC_VERSION: &str = "1ed67b5156a763441d2ec3c20221a7b3cd866129"; // 3.7.0
+const MIMALLOC_VERSION: &str = "d152301e379fd5040408a9a1f60b4b0db9811ab4"; // 3.7.2
 const HARDENING_FLAGS: &str = "-DMI_SECURE=FULL -DMI_GUARDED=ON -DMI_XMALLOC=ON";
 #[rustfmt::skip]
+const CONFIG_FLAGS: &str =
+  "-DCMAKE_BUILD_TYPE=Release -DMI_OPT_ARCH=ON -DMI_OVERRIDE=ON -DMI_ENV_PREFIX=SERAI -DMI_STATS=OFF -DMI_PROFILE=OFF";
 const COMPILATION_FLAGS: &str =
-  "-DCMAKE_BUILD_TYPE=Release -DMI_OPT_ARCH=ON -DMI_OVERRIDE=ON -DMI_STATS=OFF -DMI_PROFILE=OFF -DMI_BUILD_SHARED=ON -DMI_BUILD_STATIC=OFF -DMI_BUILD_OBJECT=OFF -DMI_BUILD_TESTS=OFF";
+  "-DMI_BUILD_SHARED=ON -DMI_BUILD_STATIC=OFF -DMI_BUILD_OBJECT=OFF -DMI_BUILD_TESTS=OFF";
 
 pub fn mimalloc(os: Os, release: bool) -> String {
   let build_script = |env, additional_flags| {
-    let flags = format!("{HARDENING_FLAGS} {COMPILATION_FLAGS} {additional_flags}");
+    let flags = format!("{HARDENING_FLAGS} {CONFIG_FLAGS} {COMPILATION_FLAGS} {additional_flags}");
     format!(
       r#"
 RUN <<-'EOF'

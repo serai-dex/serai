@@ -1,5 +1,5 @@
 [toolchain]
-channel = "1.100"
+channel = "1.100.1"
 targets = []
 profile = "minimal"
 components = ["rustfmt", "clippy", "rust-src"]

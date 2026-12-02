@@ -68,6 +68,12 @@ notes = "Member of `patches/`, but explicitly tracked as if third-party"
 first-party = false
 notes = "Member of `patches/`, but explicitly tracked as if third-party"
 
+[policy."curve25519-dalek:4.1.3@git:be0f4602c61182053d32743cd4161cd0ca4bb4f9"]
+first-party = false
+
+[policy."curve25519-dalek:5.0.0@git:44abebc75bbbe3fd4cfba2b24bc4f01e3618711d"]
+first-party = false
+
 [policy.dalek-ff-group]
 audit-as-crates-io = false
 first-party = true
@@ -119,36 +125,40 @@ notes = "Member of `patches/`, but explicitly tracked as if third-party"
 audit-as-crates-io = false
 first-party = true
 
-[policy."fork-tree:12.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."fork-tree:12.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."frame-benchmarking:50.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."frame-benchmarking:51.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."frame-executive:49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."frame-executive:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."frame-support-procedural-tools-derive:11.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."frame-support-procedural-tools-derive:11.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."frame-support-procedural-tools:10.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."frame-support-procedural-tools:10.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."frame-support-procedural:41.0.1@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."frame-support-procedural:42.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."frame-support:49.1.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."frame-support:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."frame-system:49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."frame-system:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."frame-try-runtime:0.55.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."frame-try-runtime:0.56.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
 [policy.frost-schnorrkel]
 audit-as-crates-io = false
 first-party = true
+
+[policy."fs2:0.4.99"]
+first-party = false
+notes = "Member of `patches/`, but explicitly tracked as if third-party"
 
 [policy."futures-timer:3.99.99"]
 first-party = false
@@ -229,19 +239,19 @@ notes = "Member of `patches/`, but explicitly tracked as if third-party"
 [policy."p256:0.13.2@git:8293be3f9855eea0936523a9b100f1f69261ea4b"]
 first-party = false
 
-[policy."pallet-authorship:49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."pallet-authorship:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."pallet-babe:50.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."pallet-babe:51.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."pallet-grandpa:50.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."pallet-grandpa:51.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."pallet-session:50.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."pallet-session:51.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."pallet-timestamp:49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."pallet-timestamp:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
 [policy."prime-field:0.1.0"]
@@ -275,112 +285,112 @@ notes = "Member of `patches/`, but explicitly tracked as if third-party"
 first-party = false
 notes = "Member of `patches/`, but explicitly tracked as if third-party"
 
-[policy."sc-allocator:23.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-allocator:40.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-authority-discovery:0.61.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-authority-discovery:0.63.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-basic-authorship:0.57.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-basic-authorship:0.59.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-block-builder:0.52.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-block-builder:0.53.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-chain-spec:53.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-chain-spec:55.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-client-api:48.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-client-api:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-client-db:0.55.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-client-db:0.57.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-consensus-babe:0.60.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-consensus-babe:0.62.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-consensus-epochs:0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-consensus-epochs:0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-consensus-grandpa:0.45.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-consensus-grandpa:0.47.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-consensus-slots:0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-consensus-slots:0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-consensus:0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-consensus:0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-executor-common:0.29.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-executor-common:0.48.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-executor-wasmtime:0.29.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-executor-wasmtime:0.48.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-executor:0.51.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-executor:0.52.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-informant:0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-informant:0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-keystore:43.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-keystore:44.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-network-common:0.56.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-network-common:0.57.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-network-gossip:0.60.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-network-gossip:0.62.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-network-sync:0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-network-sync:0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-network-transactions:0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-network-transactions:0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-network-types:0.23.2@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-network-types:0.24.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-network:0.60.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-network:0.62.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-proposer-metrics:0.17.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-proposer-metrics:0.17.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-rpc-api:0.60.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-rpc-api:0.62.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-rpc-server:33.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-rpc-server:35.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-rpc:56.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-rpc:58.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-service:0.62.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-service:0.64.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-state-db:0.30.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-state-db:0.46.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-sysinfo:51.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-sysinfo:52.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-telemetry:34.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-telemetry:15.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-tracing-proc-macro:11.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-tracing-proc-macro:11.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-tracing:48.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-tracing:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-transaction-pool-api:47.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-transaction-pool-api:49.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-transaction-pool:48.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-transaction-pool:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sc-utils:24.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sc-utils:14.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
 [policy.schnorr-signatures]
@@ -551,112 +561,112 @@ first-party = true
 audit-as-crates-io = false
 first-party = true
 
-[policy."sp-api-proc-macro:15.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-api-proc-macro:29.0.1@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-api:44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-api:45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-application-crypto:49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-application-crypto:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-arithmetic:29.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-arithmetic:23.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-authority-discovery:44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-authority-discovery:45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-block-builder:44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-block-builder:45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-blockchain:47.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-blockchain:48.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-consensus-babe:0.50.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-consensus-babe:0.51.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-consensus-grandpa:31.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-consensus-grandpa:32.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-consensus-slots:0.50.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-consensus-slots:0.51.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-consensus:0.50.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-consensus:0.51.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-core:28.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-core:44.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-crypto-hashing-proc-macro:0.1.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-crypto-hashing-proc-macro:0.1.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-crypto-hashing:0.1.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-crypto-hashing:0.1.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-database:10.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-database:10.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-externalities:0.25.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-externalities:0.35.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-inherents:44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-inherents:45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-io:49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-io:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-keyring:49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-keyring:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-keystore:0.34.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-keystore:0.50.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-rpc:26.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-rpc:42.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-runtime-interface-proc-macro:17.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-runtime-interface-proc-macro:17.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-runtime-interface:37.0.1@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-runtime-interface:38.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-runtime:49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-runtime:50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-session:46.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-session:47.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-staking:46.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-staking:47.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-state-machine:0.54.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-state-machine:0.55.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-storage:19.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-storage:19.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-timestamp:44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-timestamp:45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-tracing:16.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-tracing:16.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-transaction-pool:44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-transaction-pool:45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-trie:47.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-trie:48.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-version-proc-macro:13.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-version-proc-macro:13.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-version:47.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-version:48.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-wasm-interface:20.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-wasm-interface:20.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
-[policy."sp-weights:37.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."sp-weights:37.1.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
 [policy."std-shims:0.1.5"]
@@ -671,7 +681,7 @@ notes = "Member of `patches/`, but explicitly tracked as if third-party"
 audit-as-crates-io = false
 first-party = true
 
-[policy."substrate-prometheus-endpoint:0.17.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"]
+[policy."substrate-prometheus-endpoint:0.17.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"]
 first-party = false
 
 [policy.tendermint-consensus]
@@ -715,7 +725,7 @@ version = "0.10.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.ahash]]
-version = "0.8.12"
+version = "0.8.15"
 criteria = "safe-to-deploy"
 
 [[exemptions.aho-corasick]]
@@ -878,7 +888,7 @@ version = "1.0.14"
 criteria = "safe-to-deploy"
 
 [[exemptions.anyhow]]
-version = "1.0.103"
+version = "1.0.105"
 criteria = "safe-to-deploy"
 
 [[exemptions.arbitrary]]
@@ -930,7 +940,7 @@ version = "7.1.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.arrayvec]]
-version = "0.7.6"
+version = "0.7.9"
 criteria = "safe-to-deploy"
 
 [[exemptions.async-channel]]
@@ -1038,7 +1048,7 @@ version = "0.10.4"
 criteria = "safe-to-deploy"
 
 [[exemptions.block-buffer]]
-version = "0.12.1"
+version = "0.12.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.bollard]]
@@ -1066,7 +1076,7 @@ version = "0.5.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.bumpalo]]
-version = "3.20.3"
+version = "3.20.4"
 criteria = "safe-to-deploy"
 
 [[exemptions.byte-slice-cast]]
@@ -1078,7 +1088,7 @@ version = "1.5.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.bytes]]
-version = "1.12.0"
+version = "1.12.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.bzip2-sys]]
@@ -1091,10 +1101,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.cexpr]]
 version = "0.6.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.cfg-expr]]
-version = "0.20.10"
 criteria = "safe-to-deploy"
 
 [[exemptions.cfg-if]]
@@ -1159,7 +1165,7 @@ version = "2.5.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.console]]
-version = "0.16.3"
+version = "0.16.7"
 criteria = "safe-to-deploy"
 
 [[exemptions.const-hex]]
@@ -1231,7 +1237,7 @@ version = "0.5.5"
 criteria = "safe-to-deploy"
 
 [[exemptions.crypto-bigint]]
-version = "0.7.10"
+version = "0.7.11"
 criteria = "safe-to-deploy"
 
 [[exemptions.crypto-common]]
@@ -1247,27 +1253,23 @@ version = "0.9.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.ctutils]]
-version = "0.4.6"
+version = "0.4.9"
 criteria = "safe-to-deploy"
 
 [[exemptions.curve25519-dalek]]
-version = "4.1.3"
+version = "4.1.3@git:be0f4602c61182053d32743cd4161cd0ca4bb4f9"
 criteria = "safe-to-deploy"
 
 [[exemptions.curve25519-dalek]]
-version = "5.0.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.curve25519-dalek-derive]]
-version = "0.1.1"
+version = "5.0.0@git:44abebc75bbbe3fd4cfba2b24bc4f01e3618711d"
 criteria = "safe-to-deploy"
 
 [[exemptions.darling]]
-version = "0.23.0"
+version = "0.24.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.darling_core]]
-version = "0.23.0"
+version = "0.24.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.darling_macro]]
@@ -1407,7 +1409,7 @@ version = "1.0.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.errno]]
-version = "0.3.14"
+version = "0.3.15"
 criteria = "safe-to-deploy"
 
 [[exemptions.event-listener]]
@@ -1448,7 +1450,7 @@ criteria = "safe-to-deploy"
 notes = "Member of `patches/`"
 
 [[exemptions.fixedbitset]]
-version = "0.5.7"
+version = "0.5.9"
 criteria = "safe-to-deploy"
 
 [[exemptions.foldhash]]
@@ -1460,7 +1462,7 @@ version = "0.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.fork-tree]]
-version = "12.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "12.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.form_urlencoded]]
@@ -1472,40 +1474,41 @@ version = "0.1.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.frame-benchmarking]]
-version = "50.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "51.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.frame-executive]]
-version = "49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.frame-support]]
-version = "49.1.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.frame-support-procedural]]
-version = "41.0.1@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "42.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.frame-support-procedural-tools]]
-version = "10.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "10.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.frame-support-procedural-tools-derive]]
-version = "11.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "11.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.frame-system]]
-version = "49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.frame-try-runtime]]
-version = "0.55.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.56.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.fs2]]
-version = "0.4.3"
+version = "0.4.99"
 criteria = "safe-to-deploy"
+notes = "Member of `patches/`"
 
 [[exemptions.funty]]
 version = "2.0.0"
@@ -1536,7 +1539,7 @@ version = "0.3.32"
 criteria = "safe-to-deploy"
 
 [[exemptions.futures-lite]]
-version = "2.6.1"
+version = "2.7.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.futures-macro]]
@@ -1574,7 +1577,7 @@ criteria = "safe-to-deploy"
 notes = "Member of `patches/`"
 
 [[exemptions.getrandom]]
-version = "0.4.2"
+version = "0.4.4"
 criteria = "safe-to-deploy"
 
 [[exemptions.getrandom_or_panic]]
@@ -1602,7 +1605,7 @@ version = "0.13.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.h2]]
-version = "0.4.20"
+version = "0.4.21"
 criteria = "safe-to-deploy"
 
 [[exemptions.hashbrown]]
@@ -1643,7 +1646,7 @@ criteria = "safe-to-deploy"
 notes = "Member of `patches/`"
 
 [[exemptions.hickory-proto]]
-version = "0.26.3"
+version = "0.26.4"
 criteria = "safe-to-deploy"
 
 [[exemptions.hkdf]]
@@ -1668,7 +1671,7 @@ criteria = "safe-to-deploy"
 notes = "Member of `patches/`"
 
 [[exemptions.http]]
-version = "1.4.2"
+version = "1.6.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.http-body]]
@@ -1692,7 +1695,7 @@ version = "0.4.10"
 criteria = "safe-to-deploy"
 
 [[exemptions.hyper]]
-version = "1.12.0"
+version = "1.13.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.hyper-named-pipe]]
@@ -1760,7 +1763,7 @@ version = "0.4.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.ipnet]]
-version = "2.12.2"
+version = "2.12.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.itertools]]
@@ -1772,11 +1775,11 @@ version = "0.14.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.jiff]]
-version = "1.0.1"
+version = "1.1.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.jiff-core]]
-version = "1.0.1"
+version = "1.1.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.jiff-static]]
@@ -1788,7 +1791,7 @@ version = "0.1.34"
 criteria = "safe-to-deploy"
 
 [[exemptions.js-sys]]
-version = "0.3.106"
+version = "0.3.107"
 criteria = "safe-to-deploy"
 
 [[exemptions.jsonrpsee]]
@@ -1929,7 +1932,7 @@ version = "0.19.0+11.8.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.libz-sys]]
-version = "1.1.30"
+version = "1.1.33"
 criteria = "safe-to-deploy"
 
 [[exemptions.linked-hash-map]]
@@ -1997,7 +2000,7 @@ version = "0.10.6"
 criteria = "safe-to-deploy"
 
 [[exemptions.memchr]]
-version = "2.8.3"
+version = "2.8.4"
 criteria = "safe-to-deploy"
 
 [[exemptions.memfd]]
@@ -2021,7 +2024,7 @@ version = "0.2.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.mio]]
-version = "1.2.4"
+version = "1.2.5"
 criteria = "safe-to-deploy"
 
 [[exemptions.multiaddr]]
@@ -2121,23 +2124,23 @@ version = "0.13.2@git:8293be3f9855eea0936523a9b100f1f69261ea4b"
 criteria = "safe-to-deploy"
 
 [[exemptions.pallet-authorship]]
-version = "49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.pallet-babe]]
-version = "50.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "51.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.pallet-grandpa]]
-version = "50.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "51.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.pallet-session]]
-version = "50.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "51.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.pallet-timestamp]]
-version = "49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.parity-db]]
@@ -2181,15 +2184,15 @@ version = "0.8.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.pin-project]]
-version = "1.1.11"
+version = "1.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.pin-project-internal]]
-version = "1.1.11"
+version = "1.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.pin-project-lite]]
-version = "0.2.17"
+version = "0.2.19"
 criteria = "safe-to-deploy"
 
 [[exemptions.pkcs8]]
@@ -2233,7 +2236,7 @@ version = "0.2.21"
 criteria = "safe-to-deploy"
 
 [[exemptions.prettyplease]]
-version = "0.2.37"
+version = "0.3.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.primeorder]]
@@ -2265,7 +2268,7 @@ version = "0.14.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.prometheus-client]]
-version = "0.25.1"
+version = "0.25.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.prometheus-client-derive-encode]]
@@ -2305,7 +2308,7 @@ version = "1.0.46"
 criteria = "safe-to-deploy"
 
 [[exemptions.r-efi]]
-version = "6.0.0"
+version = "7.2.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.radium]]
@@ -2321,7 +2324,7 @@ version = "0.9.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.rand]]
-version = "0.10.3"
+version = "0.10.4"
 criteria = "safe-to-deploy"
 
 [[exemptions.rand_chacha]]
@@ -2385,7 +2388,7 @@ version = "1.0.25"
 criteria = "safe-to-deploy"
 
 [[exemptions.regalloc2]]
-version = "0.15.2"
+version = "0.15.4"
 criteria = "safe-to-deploy"
 
 [[exemptions.regex]]
@@ -2393,11 +2396,11 @@ version = "1.12.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.regex-automata]]
-version = "0.4.16"
+version = "0.4.19"
 criteria = "safe-to-deploy"
 
 [[exemptions.regex-syntax]]
-version = "0.8.11"
+version = "0.8.12"
 criteria = "safe-to-deploy"
 
 [[exemptions.revm]]
@@ -2497,7 +2500,7 @@ version = "1.1.6"
 criteria = "safe-to-deploy"
 
 [[exemptions.rustls]]
-version = "0.23.46"
+version = "0.23.47"
 criteria = "safe-to-deploy"
 
 [[exemptions.rustls-native-certs]]
@@ -2521,147 +2524,147 @@ version = "0.4.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-allocator]]
-version = "23.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "40.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-authority-discovery]]
-version = "0.61.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.63.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-basic-authorship]]
-version = "0.57.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.59.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-block-builder]]
-version = "0.52.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.53.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-chain-spec]]
-version = "53.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "55.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-client-api]]
-version = "48.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-client-db]]
-version = "0.55.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.57.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-consensus]]
-version = "0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-consensus-babe]]
-version = "0.60.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.62.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-consensus-epochs]]
-version = "0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-consensus-grandpa]]
-version = "0.45.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.47.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-consensus-slots]]
-version = "0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-executor]]
-version = "0.51.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.52.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-executor-common]]
-version = "0.29.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.48.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-executor-wasmtime]]
-version = "0.29.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.48.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-informant]]
-version = "0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-keystore]]
-version = "43.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "44.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-network]]
-version = "0.60.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.62.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-network-common]]
-version = "0.56.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.57.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-network-gossip]]
-version = "0.60.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.62.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-network-sync]]
-version = "0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-network-transactions]]
-version = "0.59.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.61.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-network-types]]
-version = "0.23.2@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.24.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-proposer-metrics]]
-version = "0.17.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.17.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-rpc]]
-version = "56.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "58.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-rpc-api]]
-version = "0.60.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.62.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-rpc-server]]
-version = "33.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "35.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-service]]
-version = "0.62.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.64.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-state-db]]
-version = "0.30.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.46.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-sysinfo]]
-version = "51.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "52.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-telemetry]]
-version = "34.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "15.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-tracing]]
-version = "48.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-tracing-proc-macro]]
-version = "11.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "11.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-transaction-pool]]
-version = "48.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-transaction-pool-api]]
-version = "47.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "49.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sc-utils]]
-version = "24.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "14.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.scale-info]]
@@ -2693,7 +2696,7 @@ version = "0.7.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.secp256k1]]
-version = "0.29.1"
+version = "0.29.100"
 criteria = "safe-to-deploy"
 
 [[exemptions.secp256k1-sys]]
@@ -2769,7 +2772,7 @@ version = "0.10.9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sha2]]
-version = "0.11.1"
+version = "0.11.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.sha3]]
@@ -2789,7 +2792,7 @@ version = "1.3.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.signal-hook-registry]]
-version = "1.4.8"
+version = "1.4.9"
 criteria = "safe-to-deploy"
 
 [[exemptions.signature]]
@@ -2829,147 +2832,147 @@ version = "0.8.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-api]]
-version = "44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-api-proc-macro]]
-version = "15.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "29.0.1@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-application-crypto]]
-version = "49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-arithmetic]]
-version = "29.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "23.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-authority-discovery]]
-version = "44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-block-builder]]
-version = "44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-blockchain]]
-version = "47.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "48.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-consensus]]
-version = "0.50.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.51.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-consensus-babe]]
-version = "0.50.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.51.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-consensus-grandpa]]
-version = "31.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "32.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-consensus-slots]]
-version = "0.50.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.51.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-core]]
-version = "28.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "44.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-crypto-hashing]]
-version = "0.1.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.1.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-crypto-hashing-proc-macro]]
-version = "0.1.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.1.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-database]]
-version = "10.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "10.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-externalities]]
-version = "0.25.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.35.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-inherents]]
-version = "44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-io]]
-version = "49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-keyring]]
-version = "49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-keystore]]
-version = "0.34.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.50.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-rpc]]
-version = "26.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "42.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-runtime]]
-version = "49.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "50.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-runtime-interface]]
-version = "37.0.1@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "38.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-runtime-interface-proc-macro]]
-version = "17.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "17.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-session]]
-version = "46.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "47.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-staking]]
-version = "46.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "47.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-state-machine]]
-version = "0.54.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.55.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-storage]]
-version = "19.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "19.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-timestamp]]
-version = "44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-tracing]]
-version = "16.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "16.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-transaction-pool]]
-version = "44.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "45.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-trie]]
-version = "47.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "48.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-version]]
-version = "47.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "48.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-version-proc-macro]]
-version = "13.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "13.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-wasm-interface]]
-version = "20.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "20.0.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.sp-weights]]
-version = "37.0.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "37.1.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.spin]]
@@ -3014,7 +3017,7 @@ version = "0.28.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.substrate-prometheus-endpoint]]
-version = "0.17.0@git:56b84bbe82ae708bb326c7f92a4e217b99cd03ab"
+version = "0.17.0@git:56058e5f2b6ef72dc9de051489bdb3c7372894a9"
 criteria = "safe-to-deploy"
 
 [[exemptions.subtle]]
@@ -3026,7 +3029,7 @@ version = "2.0.118"
 criteria = "safe-to-deploy"
 
 [[exemptions.syn]]
-version = "3.0.9"
+version = "3.0.10"
 criteria = "safe-to-deploy"
 
 [[exemptions.syn-solidity]]
@@ -3054,7 +3057,7 @@ version = "1.0.1"
 criteria = "safe-to-deploy"
 
 [[exemptions.target-lexicon]]
-version = "0.13.5"
+version = "0.13.6"
 criteria = "safe-to-deploy"
 
 [[exemptions.tempfile]]
@@ -3183,7 +3186,7 @@ version = "0.3.23"
 criteria = "safe-to-deploy"
 
 [[exemptions.trie-db]]
-version = "0.32.0"
+version = "0.33.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.trie-root]]
@@ -3279,7 +3282,7 @@ version = "0.11.1+wasi-snapshot-preview1"
 criteria = "safe-to-deploy"
 
 [[exemptions.wasm-bindgen]]
-version = "0.2.129"
+version = "0.2.130"
 criteria = "safe-to-deploy"
 
 [[exemptions.wasm-bindgen-macro]]
@@ -3287,11 +3290,11 @@ version = "0.2.128"
 criteria = "safe-to-deploy"
 
 [[exemptions.wasm-bindgen-macro-support]]
-version = "0.2.129"
+version = "0.2.130"
 criteria = "safe-to-deploy"
 
 [[exemptions.wasm-bindgen-shared]]
-version = "0.2.128"
+version = "0.2.130"
 criteria = "safe-to-deploy"
 
 [[exemptions.wasmtimer]]
@@ -3299,7 +3302,7 @@ version = "0.4.5"
 criteria = "safe-to-deploy"
 
 [[exemptions.web-sys]]
-version = "0.3.106"
+version = "0.3.107"
 criteria = "safe-to-deploy"
 
 [[exemptions.web-time]]
@@ -3351,15 +3354,15 @@ version = "0.14.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.zerocopy]]
-version = "0.8.63"
+version = "0.8.66"
 criteria = "safe-to-deploy"
 
 [[exemptions.zerocopy-derive]]
-version = "0.8.63"
+version = "0.8.66"
 criteria = "safe-to-deploy"
 
 [[exemptions.zeroize]]
-version = "1.9.1"
+version = "1.9.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.zeroize_derive]]
