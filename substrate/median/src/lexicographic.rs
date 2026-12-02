@@ -7,7 +7,7 @@ use scale::FullCodec;
 pub trait LexicographicEncoding: Ord + FullCodec {
   /// The representation of the encoding.
   ///
-  /// This SHOULD be `[u8; N]` or similar.
+  /// This encoding MUST be of fixed length. This SHOULD be `[u8; N]` or similar.
   type Encoding: AsMut<[u8]> + Ord + FullCodec;
   /// Encode such that `cmp(e(A), e(B)) == cmp(A, B)`.
   fn lexicographic_encode(&self) -> Self::Encoding;

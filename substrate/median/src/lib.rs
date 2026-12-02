@@ -148,7 +148,7 @@ fn update_median<
       #[cfg_attr(debug_assertions, allow(clippy::used_underscore_binding))]
       let (_key_prefix, prior_value_encoding) = iter
         .next()
-        .expect("stored median was before the actual median yet no values were after it");
+        .expect("stored median was after the actual median yet no values were before it");
       debug_assert_eq!(key_prefix.encode(), _key_prefix.encode(), "{KEY_PREFIX_ASSERT}");
       let prior_value = prior_value_encoding.into();
       debug_assert!(prior_value != median, "{AFTER_ASSERT}");

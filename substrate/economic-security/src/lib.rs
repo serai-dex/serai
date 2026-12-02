@@ -390,7 +390,10 @@ mod pallet {
                 find_historical_values::<_, _, PastQuotes<T>>(coin, current_time, MEDIAN_LENGTH, 2);
               for (time_of_quote, stale_quote) in historical_quotes {
                 PastQuotes::<T>::remove(coin, time_of_quote);
-                Median::<T>::pop(coin, stale_quote);
+                assert!(
+                  Median::<T>::pop(coin, stale_quote),
+                  "popped stale quote wasn't present in `Median`"
+                );
               }
             }
 
