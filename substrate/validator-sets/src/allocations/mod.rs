@@ -566,8 +566,7 @@ impl<Storage: AllocationsStorage> Allocations for Storage {
         NetworkId::External(network) => {
           if would_be_selected &&
             Storage::EconomicSecurity::achieved_economic_security(network) &&
-            ((Amount(expected_stake) - amount) <
-              Some(Storage::NetworkStakeRequirement::requirement(network)))
+            (Amount(expected_stake) < Storage::NetworkStakeRequirement::requirement(network))
           {
             Err(DeallocationError::EconomicSecurity)?;
           }
