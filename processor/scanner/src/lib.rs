@@ -237,6 +237,18 @@ pub struct SchedulerUpdate<S: ScannerFeed> {
 }
 
 impl<S: ScannerFeed> SchedulerUpdate<S> {
+  /// Create a new update for the scheduler.
+  ///
+  /// This is only intended for testing schedulers.
+  #[cfg(feature = "test-utils")]
+  pub fn new(
+    outputs: Vec<OutputFor<S>>,
+    forwards: Vec<OutputFor<S>>,
+    returns: Vec<Return<S>>,
+  ) -> Self {
+    Self { outputs, forwards, returns }
+  }
+
   /// The outputs to accumulate.
   ///
   /// These MUST be accumulated.

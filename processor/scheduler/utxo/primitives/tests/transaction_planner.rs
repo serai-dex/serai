@@ -143,7 +143,7 @@ mod planner_plan_tx_with_fee_amortization {
       .plan_transaction_with_fee_amortization(
         operating_costs,
         &TestBlock,
-        vec![TestOutput(input)],
+        test_outputs(Ed25519::generator(), &[input]),
         payments,
         change.then(Ed25519::generator),
       )

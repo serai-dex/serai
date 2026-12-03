@@ -9,7 +9,7 @@ use rand_core::{CryptoRng, RngCore};
 
 use borsh::{BorshSerialize, BorshDeserialize};
 
-use ciphersuite::WrappedGroup;
+use ciphersuite::{WrappedGroup, GroupIo as _, group::GroupEncoding as _};
 use dalek_ff_group::Ed25519;
 use frost::{
   FrostError, Participant, ThresholdKeys,
@@ -79,6 +79,11 @@ pub fn get_addresses_and_amounts(
   (addresses, amounts)
 }
 
+/// Returns a Vec<TestOutput> given the key and amounts.
+pub fn test_outputs(key: Key, amounts: &[u64]) -> Vec<TestOutput> {
+  amounts.iter().map(|amount| TestOutput { key, amount: *amount }).collect()
+}
+
 /// An address identified by a number.
 #[derive(Clone, Debug, PartialEq, BorshSerialize, BorshDeserialize)]
 pub struct TestAddress(pub u32);
@@ -122,9 +127,15 @@ impl primitives::BlockHeader for TestHeader {
   }
 }
 
-/// A test output identified only by its amount.
+/// A test output carrying the key it belongs to and its amount.
 #[derive(Debug, Clone, Eq, PartialEq)]
-pub struct TestOutput(pub u64);
+pub struct TestOutput {
+  /// The key this output belongs to.
+  pub key: Key,
+
+  /// The amount of this output.
+  pub amount: u64,
+}
 
 impl ReceivedOutput<Key, TestAddress> for TestOutput {
   type Id = [u8; 32];
@@ -144,7 +155,7 @@ impl ReceivedOutput<Key, TestAddress> for TestOutput {
   }
 
   fn key(&self) -> Key {
-    todo!()
+    self.key
   }
 
   fn presumed_origin(&self) -> Option<TestAddress> {
@@ -152,7 +163,7 @@ impl ReceivedOutput<Key, TestAddress> for TestOutput {
   }
 
   fn balance(&self) -> ExternalBalance {
-    ExternalBalance { coin: ExternalCoin::Monero, amount: Amount(self.0) }
+    ExternalBalance { coin: ExternalCoin::Monero, amount: Amount(self.amount) }
   }
 
   fn data(&self) -> &[u8] {
@@ -160,14 +171,16 @@ impl ReceivedOutput<Key, TestAddress> for TestOutput {
   }
 
   fn write<W: io::Write>(&self, writer: &mut W) -> io::Result<()> {
-    writer.write_all(&self.0.to_le_bytes())
+    writer.write_all(self.key.to_bytes().as_ref())?;
+    writer.write_all(&self.amount.to_le_bytes())
   }
 
   fn read<R: io::Read>(reader: &mut R) -> io::Result<Self> {
-    let mut buffer = [0u8; 8];
-    reader.read_exact(&mut buffer)?;
+    let key = Ed25519::read_G(&mut *reader)?;
+    let mut amount_buffer = [0u8; 8];
+    reader.read_exact(&mut amount_buffer)?;
 
-    Ok(Self(u64::from_le_bytes(buffer)))
+    Ok(Self { key, amount: u64::from_le_bytes(amount_buffer) })
   }
 }
 
