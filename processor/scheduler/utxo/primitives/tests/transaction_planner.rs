@@ -156,7 +156,7 @@ mod planner_plan_tx_with_fee_amortization {
     let tx = plan(&mut operating_costs, 1000, payments, true).await.expect("Nothing was planned");
 
     assert_eq!(tx.effected_payments, vec![Amount(190), Amount(90), Amount(40)]);
-    assert!(tx.has_change);
+    let () = tx.has_change.unwrap();
     assert_eq!(operating_costs, 0);
   }
 
@@ -167,7 +167,7 @@ mod planner_plan_tx_with_fee_amortization {
     let tx = plan(&mut operating_costs, 1000, payments, true).await.expect("Nothing was planned");
 
     assert_eq!(tx.effected_payments, vec![Amount(197), Amount(97)]);
-    assert!(tx.has_change);
+    let () = tx.has_change.unwrap();
     assert_eq!(operating_costs, 0);
   }
 
@@ -178,7 +178,7 @@ mod planner_plan_tx_with_fee_amortization {
     let tx = plan(&mut operating_costs, 1000, payments, true).await.expect("Nothing was planned");
 
     assert_eq!(tx.effected_payments, vec![Amount(190), Amount(90), Amount(10)]);
-    assert!(tx.has_change);
+    let () = tx.has_change.unwrap();
     assert_eq!(operating_costs, 0);
   }
 
@@ -199,7 +199,7 @@ mod planner_plan_tx_with_fee_amortization {
     let tx = plan(&mut operating_costs, 1000, payments, true).await.expect("Nothing was planned");
 
     assert_eq!(tx.effected_payments, vec![Amount(180), Amount(80), Amount(30)]);
-    assert!(tx.has_change);
+    let () = tx.has_change.unwrap();
     assert_eq!(operating_costs, 0);
   }
 
@@ -210,7 +210,7 @@ mod planner_plan_tx_with_fee_amortization {
     let tx = plan(&mut operating_costs, 350, payments, false).await.expect("Nothing was planned");
 
     assert_eq!(tx.effected_payments, vec![Amount(191), Amount(92), Amount(42)]);
-    assert!(!tx.has_change);
+    let () = tx.has_change.unwrap();
     assert_eq!(operating_costs, 30);
   }
 
@@ -221,7 +221,7 @@ mod planner_plan_tx_with_fee_amortization {
     let tx = plan(&mut operating_costs, 355, payments, true).await.expect("Nothing was planned");
 
     assert_eq!(tx.effected_payments, vec![Amount(190), Amount(90), Amount(40)]);
-    assert!(!tx.has_change);
+    assert!(tx.has_change.is_err());
     assert_eq!(operating_costs, 5);
   }
 
@@ -232,7 +232,7 @@ mod planner_plan_tx_with_fee_amortization {
     let tx = plan(&mut operating_costs, 1000, payments, false).await.expect("Nothing was planned");
 
     assert_eq!(tx.effected_payments, vec![Amount(191), Amount(92), Amount(42)]);
-    assert!(!tx.has_change);
+    let () = tx.has_change.unwrap();
     assert_eq!(operating_costs, 0);
   }
 
@@ -243,7 +243,7 @@ mod planner_plan_tx_with_fee_amortization {
     let tx = plan(&mut operating_costs, 1000, payments, true).await.expect("Nothing was planned");
 
     assert!(tx.effected_payments.is_empty());
-    assert!(tx.has_change);
+    let () = tx.has_change.unwrap();
     assert_eq!(operating_costs, 665);
   }
 
@@ -264,7 +264,7 @@ mod planner_plan_tx_with_fee_amortization {
     let tx = plan(&mut operating_costs, 1000, payments, true).await.expect("Nothing was planned");
 
     assert_eq!(tx.effected_payments, vec![Amount(22)]);
-    assert!(tx.has_change);
+    let () = tx.has_change.unwrap();
     assert_eq!(operating_costs, 0);
   }
 }

@@ -32,8 +32,13 @@ pub struct AmortizePlannedTransaction<S: ScannerFeed, ST: SignableTransaction, A
   /// If the payments passed as an argument are sorted from highest to lowest valued, these `n`
   /// amounts will be for the first `n` payments.
   pub effected_payments: Vec<Amount>,
-  /// Whether or not the planned transaction had a change output.
-  pub has_change: bool,
+  /// Whether or not the planned transaction had a change output as expected.
+  ///
+  /// If the transaction wasn't expected to have a change output and has none, or if it was
+  /// expected to have a change output and has one, this is `Ok(())`. If the transaction was
+  /// expected to have a change output and has none, the error will be the additional amount of the
+  /// coin needed to enable creating a change output.
+  pub has_change: Result<(), Amount>,
   /// The signable transaction.
   pub signable: ST,
   /// The Eventuality to watch for.
@@ -102,7 +107,13 @@ pub trait TransactionPlanner<S: ScannerFeed, A>: 'static + Send + Sync {
   /// possible, if there is a change output. Please see `spec/processor/UTXO Management.md` for
   /// more information.
   ///
-  /// Returns `None` if the fee exceeded the inputs, or `Some` otherwise.
+  /// Returns `None` if:
+  ///
+  /// - the fee exceeded the payments, and no change was requested
+  /// - the fee exceeded the payments, change was requested, but the change was less than the dust
+  ///
+  /// or `Some` otherwise. This causes any returned transaction to either have at least a payment
+  /// or a change output.
   // TODO: Enum for Change of None, Some, Mandatory
   #[expect(clippy::type_complexity)]
   fn plan_transaction_with_fee_amortization(
@@ -148,7 +159,7 @@ pub trait TransactionPlanner<S: ScannerFeed, A>: 'static + Send + Sync {
       let coin = inputs.first().unwrap().balance().coin;
 
       // Amortization
-      {
+      let fee = {
         // Sort payments from high amount to low amount
         payments.sort_by(|a, b| a.balance().amount.0.cmp(&b.balance().amount.0).reverse());
 
@@ -225,24 +236,33 @@ pub trait TransactionPlanner<S: ScannerFeed, A>: 'static + Send + Sync {
             amortized += per_payment_fee;
           }
           assert!(amortized >= (*operating_costs_in_effect + fee));
-
-          // If the change is less than the dust, drop it
-          let would_be_change = inputs.iter().map(|input| input.balance().amount.0).sum::<u64>() -
-            payments.iter().map(|payment| payment.balance().amount.0).sum::<u64>() -
-            fee;
-          if would_be_change < S::dust(coin).0 {
-            change = None;
-            *operating_costs_in_effect += would_be_change;
-          }
         }
 
         // Update the amount of operating costs
         *operating_costs_in_effect = (*operating_costs_in_effect + fee).saturating_sub(amortized);
-      }
+
+        fee
+      };
+
+      // If the change is less than the dust, drop it
+      let has_change = if change.is_none() {
+        Ok(())
+      } else {
+        let would_be_change = inputs.iter().map(|input| input.balance().amount.0).sum::<u64>() -
+          payments.iter().map(|payment| payment.balance().amount.0).sum::<u64>() -
+          fee;
+        let dust = S::dust(coin).0;
+        if would_be_change < dust {
+          change = None;
+          *operating_costs_in_effect += would_be_change;
+          Err(Amount(dust - would_be_change))
+        } else {
+          Ok(())
+        }
+      };
 
       // Because we amortized, or accrued as operating costs, the fee, make the transaction
       let effected_payments = payments.iter().map(|payment| payment.balance().amount).collect();
-      let has_change = change.is_some();
 
       let PlannedTransaction { signable, eventuality, auxilliary } =
         self.plan(reference_block, inputs, payments, change).await?;

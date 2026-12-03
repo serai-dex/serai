@@ -1,6 +1,9 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![doc = include_str!("../README.md")]
 #![deny(missing_docs)]
+// TODO: https://github.com/rust-lang/rust-clippy/pull/17968
+#![allow(unknown_lints)]
+#![allow(clippy::new_instead_of_clear)]
 
 use core::{marker::PhantomData, future::Future};
 use std::collections::HashMap;
@@ -222,6 +225,7 @@ impl<S: ScannerFeed, P: TransactionPlanner<S, EffectedReceivedOutputs<S>>> Sched
         // operating costs to ensure a change output (as necessary to meet the requirements of the
         // scanner API)
         let mut planned_outer = None;
+        let starting_operating_costs = operating_costs;
         for i in 0 .. 2 {
           let Some(planned) = self
             .planner
@@ -236,7 +240,13 @@ impl<S: ScannerFeed, P: TransactionPlanner<S, EffectedReceivedOutputs<S>>> Sched
             )
             .await?
           else {
-            // This should trip on the first iteration or not at all
+            /*
+              This should trip on the first iteration or not at all.
+              `plan_transaction_with_fee_amortization` will always return a transaction with at
+              least one output, either a payment or a change. If it did so on the first iteration,
+              then on the second iteration we know for sure we will be able to create one change
+              output.
+            */
             assert_eq!(i, 0);
             // This doesn't have inputs even worth aggregating so drop the entire tree
             Db::<S>::set_operating_costs(txn, coin, Amount(operating_costs));
@@ -244,14 +254,14 @@ impl<S: ScannerFeed, P: TransactionPlanner<S, EffectedReceivedOutputs<S>>> Sched
           };
 
           // If this doesn't have a change output, increase operating costs and try again
-          if !planned.has_change {
+          if let Err(gap) = planned.has_change {
             /*
-              Since we'll create a change output if it's worth at least dust, amortizing dust from
-              the payments should solve this. If the new transaction can't afford those operating
-              costs, then the payments should be amortized out, causing there to be a change or no
-              transaction at all.
+              Since we'll create a change output if it's worth at least dust, amortizing the
+              additional amount needed to create a change output from the payments should solve
+              this. If the new transaction can't afford those operating costs, then the payments
+              should be amortized out, causing there to be a change or no transaction at all.
             */
-            operating_costs += S::dust(coin).0;
+            operating_costs = starting_operating_costs + gap.0;
             continue;
           }
 

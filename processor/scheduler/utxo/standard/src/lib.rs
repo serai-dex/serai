@@ -250,6 +250,7 @@ impl<S: ScannerFeed, P: TransactionPlanner<S, ()>> Scheduler<S, P> {
       // operating costs to ensure a change output (as necessary to meet the requirements of the
       // scanner API)
       let mut planned_outer = None;
+      let starting_operating_costs = operating_costs;
       for i in 0 .. 2 {
         let Some(planned) = self
           .planner
@@ -264,7 +265,12 @@ impl<S: ScannerFeed, P: TransactionPlanner<S, ()>> Scheduler<S, P> {
           )
           .await?
         else {
-          // This should trip on the first iteration or not at all
+          /*
+            This should trip on the first iteration or not at all.
+            `plan_transaction_with_fee_amortization` will always return a transaction with at least
+            one output, either a payment or a change. If it did so on the first iteration, then on
+            the second iteration we know for sure we will be able to create one change output.
+          */
           assert_eq!(i, 0);
           // This doesn't have inputs even worth aggregating so drop the entire tree
           Db::<S>::set_operating_costs(txn, coin, Amount(operating_costs));
@@ -272,14 +278,14 @@ impl<S: ScannerFeed, P: TransactionPlanner<S, ()>> Scheduler<S, P> {
         };
 
         // If this doesn't have a change output, increase operating costs and try again
-        if !planned.has_change {
+        if let Err(gap) = planned.has_change {
           /*
-            Since we'll create a change output if it's worth at least dust, amortizing dust from
-            the payments should solve this. If the new transaction can't afford those operating
-            costs, then the payments should be amortized out, causing there to be a change or no
-            transaction at all.
+            Since we'll create a change output if it's worth at least dust, amortizing the
+            additional amount needed to create a change output from the payments should solve this.
+            If the new transaction can't afford those operating costs, then the payments should be
+            amortized out, causing there to be a change or no transaction at all.
           */
-          operating_costs += S::dust(coin).0;
+          operating_costs = starting_operating_costs + gap.0;
           continue;
         }
 
@@ -717,8 +723,6 @@ mod fulfill {
   }
 
   #[tokio::test]
-  #[ignore = "operating_costs added by a discarded plan survives between step() tries, \
-  and results in a payment overpaying fee"]
   async fn plan_retries_if_no_change_on_first_iter() {
     let mut db = MemDb::new();
     let mut txn = db.txn();
@@ -745,7 +749,7 @@ mod fulfill {
 
     let tx_to_sign =
       TransactionsToSign::<TestSignableTransaction>::try_recv(&mut txn, &key).unwrap();
-    assert_eq!(tx_to_sign.payments, vec![(TestAddress(0), 70)]);
+    assert_eq!(tx_to_sign.payments, vec![(TestAddress(0), 75)]);
     assert!(tx_to_sign.change);
 
     let operating_costs = Db::<TestFeed>::operating_costs(&txn, ExternalCoin::Monero);
