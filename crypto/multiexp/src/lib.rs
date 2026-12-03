@@ -18,6 +18,8 @@ use group::Group;
 mod straus;
 #[cfg(feature = "alloc")]
 mod pippenger;
+#[cfg(feature = "alloc")]
+mod precomputation;
 
 #[cfg(feature = "batch")]
 mod batch;
@@ -39,6 +41,8 @@ mod underlying {
   #[cfg(feature = "batch")]
   pub use batch::BatchVerifier;
 
+  pub use precomputation::PrecomputedTables;
+
   fn u8_from_bool(bit_ref: &mut bool) -> u8 {
     let bit_ref = black_box(bit_ref);
 
@@ -52,16 +56,18 @@ mod underlying {
     res
   }
 
+  // The digits `prep_bits` produces for a given field and window size
+  pub(crate) fn digits<F: PrimeFieldBits>(window: u8) -> usize {
+    let bits = usize::try_from(F::NUM_BITS).unwrap();
+    // The final carry needs one more bit than the scalar has
+    (bits + 1).div_ceil(usize::from(window))
+  }
+
   // Convert scalars to `window`-sized signed digits, as needed to index a table
   // This algorithm works for `window <= 15`
-  pub(crate) fn prep_bits<G: Group<Scalar: PrimeFieldBits>>(
-    pairs: &[(G::Scalar, G)],
-    window: u8,
-  ) -> Vec<Vec<u16>> {
+  pub(crate) fn prep_bits<F: PrimeFieldBits, T>(pairs: &[(F, T)], window: u8) -> Vec<Vec<u16>> {
     let w_usize = usize::from(window);
-    // The final carry needs one more bit than the scalar has
-    let digits =
-      (usize::try_from(<G::Scalar as ff::PrimeField>::NUM_BITS).unwrap() + 1).div_ceil(w_usize);
+    let digits = digits::<F>(window);
     let half = 1 << (window - 1);
 
     let mut groupings = vec![];
@@ -100,13 +106,12 @@ mod underlying {
 
   // `prep_bits` for multiexponentiations in variable time
   // This MUST NOT be used for constant-time multiexponentiations
-  pub(crate) fn prep_bits_vartime<G: Group<Scalar: PrimeFieldBits>>(
-    pairs: &[(G::Scalar, G)],
+  pub(crate) fn prep_bits_vartime<F: PrimeFieldBits, T>(
+    pairs: &[(F, T)],
     window: u8,
   ) -> Vec<Vec<u16>> {
     let w_usize = usize::from(window);
-    let digits =
-      (usize::try_from(<G::Scalar as ff::PrimeField>::NUM_BITS).unwrap() + 1).div_ceil(w_usize);
+    let digits = digits::<F>(window);
     let half = 1 << (window - 1);
     let mask = (1 << window) - 1;
 
@@ -141,7 +146,7 @@ mod underlying {
   }
 
   #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-  enum Algorithm {
+  pub(crate) enum Algorithm {
     Null,
     Single,
     Straus(u8),
@@ -156,23 +161,13 @@ mod underlying {
       Algorithm::Single
     } else {
       let len = u64::try_from(len).unwrap();
-      let bits = u64::from(F::NUM_BITS);
       (1 ..= 14)
         .flat_map(|window| {
-          let digits = (bits + 1).div_ceil(u64::from(window));
-          let half = 1 << (window - 1);
-          let doublings = (digits - 1) * u64::from(window);
-
-          // Straus builds `half - 1` table entries per point, then adds one per point per digit
-          let straus = (len * (half - 1 + digits)) - 1 + doublings;
-
-          // Per digit, Pippenger fills buckets and their running sum with `len - 1` additions
-          // It then adds the running sum to the result once per bucket, `half` times
-          // The most significant digit only needs `2^(NUM_BITS - doublings)` buckets
-          let top = 1 << (bits - doublings);
-          let pippenger = (digits * (len - 1)) + ((digits - 1) * half) + top + doublings;
-
-          [(straus, Algorithm::Straus(window)), (pippenger, Algorithm::Pippenger(window))]
+          let (tables, straus) = straus_operations::<F>(len, window);
+          [
+            (tables + straus, Algorithm::Straus(window)),
+            (pippenger_operations::<F>(len, window), Algorithm::Pippenger(window)),
+          ]
         })
         .min_by_key(|(operations, _)| *operations)
         .unwrap()

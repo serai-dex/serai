@@ -18,6 +18,9 @@ mod batch;
 #[cfg(feature = "batch")]
 use batch::test_batch;
 
+mod precomputation;
+use precomputation::{test_precomputed_tables, test_precomputed_tables_affine};
+
 fn test_multiexp<G: Zeroize + ConditionallySelectable + Group<Scalar: Zeroize + PrimeFieldBits>>() {
   let test = |pairs: &[_], sum| {
     // These should automatically determine the best algorithm
@@ -31,7 +34,7 @@ fn test_multiexp<G: Zeroize + ConditionallySelectable + Group<Scalar: Zeroize + 
         assert_eq!(straus_vartime(pairs, window), sum);
       }
       for window in 1 ..= 15 {
-        assert_eq!(pippenger_vartime(pairs, window), sum);
+        assert_eq!(pippenger_vartime::<G, _>(pairs, window), sum);
       }
     }
   };
@@ -67,6 +70,8 @@ fn test_multiexp<G: Zeroize + ConditionallySelectable + Group<Scalar: Zeroize + 
 #[test]
 fn test_secp256k1() {
   test_multiexp::<ProjectivePoint>();
+  test_precomputed_tables::<ProjectivePoint>();
+  test_precomputed_tables_affine::<ProjectivePoint>();
   #[cfg(feature = "batch")]
   test_batch::<ProjectivePoint>();
 }
@@ -74,6 +79,7 @@ fn test_secp256k1() {
 #[test]
 fn test_ed25519() {
   test_multiexp::<EdwardsPoint>();
+  test_precomputed_tables::<EdwardsPoint>();
   #[cfg(feature = "batch")]
   test_batch::<EdwardsPoint>();
 }
@@ -127,7 +133,7 @@ fn benchmark() {
         if straus_bool {
           assert_eq!(straus(&pairs, current), sum);
         } else {
-          assert_eq!(pippenger_vartime(&pairs, current), sum);
+          assert_eq!(pippenger_vartime::<G, _>(&pairs, current), sum);
         }
       }
       let current_per = now.elapsed().as_micros() / u128::try_from(pairs.len()).unwrap();
@@ -137,7 +143,7 @@ fn benchmark() {
         if straus_bool {
           assert_eq!(straus(&pairs, current + 1), sum);
         } else {
-          assert_eq!(pippenger_vartime(&pairs, current + 1), sum);
+          assert_eq!(pippenger_vartime::<G, _>(&pairs, current + 1), sum);
         }
       }
       let next_per = now.elapsed().as_micros() / u128::try_from(pairs.len()).unwrap();
