@@ -73,6 +73,7 @@ mod planner_tree {
   fn full_single_branch_wraps_into_another_branch() {
     let payments = payments(7);
     let tree = TestPlanner::tree(&payments);
+    // TODO: This is suboptimal. It should be `B[B[L3,L3], L1]`
     assert_eq!(tree_shape_to_string(&tree), "B[B[L3,L3,L1]]");
     assert_eq!(get_leaf_amounts(&tree), [100, 200, 300, 400, 500, 600, 700]);
     assert_eq!(tree.value(), 2800);
@@ -82,6 +83,7 @@ mod planner_tree {
   fn overflowing_leaves_split_into_two_branches() {
     let payments = payments(10);
     let tree = TestPlanner::tree(&payments);
+    // TODO: This is suboptimal. It should be `B[B[L3,L3,L3], L1]`
     assert_eq!(tree_shape_to_string(&tree), "B[B[L3,L3,L3],B[L1]]");
     assert_eq!(get_leaf_amounts(&tree), [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]);
     assert_eq!(tree.value(), 5500);
@@ -221,10 +223,12 @@ mod planner_plan_tx_with_fee_amortization {
     let tx = plan(&mut operating_costs, 355, payments, true).await.expect("Nothing was planned");
 
     assert_eq!(tx.effected_payments, vec![Amount(190), Amount(90), Amount(40)]);
-    assert!(tx.has_change.is_err());
+    assert_eq!(tx.has_change.unwrap_err(), Amount(5));
     assert_eq!(operating_costs, 5);
   }
 
+  // TODO: While the excess input shouldn't increase the payments' value, it should be used to pay
+  // the fee if/as possible
   #[tokio::test]
   async fn excess_input_does_not_redistribute_if_no_change() {
     let mut operating_costs = 0;
@@ -242,9 +246,9 @@ mod planner_plan_tx_with_fee_amortization {
     let payments = vec![payment(0, 200), payment(1, 50), payment(2, 100)];
     let tx = plan(&mut operating_costs, 1000, payments, true).await.expect("Nothing was planned");
 
-    assert!(tx.effected_payments.is_empty());
+    assert_eq!(tx.effected_payments, []);
     let () = tx.has_change.unwrap();
-    assert_eq!(operating_costs, 665);
+    assert_eq!(operating_costs, 650 + 15);
   }
 
   #[tokio::test]

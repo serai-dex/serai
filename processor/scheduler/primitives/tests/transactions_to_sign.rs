@@ -1,11 +1,13 @@
 use std::io;
 
-use frost::ThresholdKeys;
-use scheduler_test_primitives::*;
-use serai_db::{Db as _, Transaction as _, MemDb};
-use serai_processor_scheduler_primitives::{SignableTransaction, TransactionsToSign};
-use dalek_ff_group::Ed25519;
 use ciphersuite::WrappedGroup as _;
+use dalek_ff_group::Ed25519;
+use frost::ThresholdKeys;
+
+use serai_db::{Db as _, Transaction as _, MemDb};
+
+use serai_processor_scheduler_primitives::{SignableTransaction, TransactionsToSign};
+use scheduler_test_primitives::*;
 
 #[test]
 fn round_trip() {
@@ -36,19 +38,17 @@ fn fifo() {
   let mut db_txn = db.txn();
   let key = Ed25519::generator();
 
+  let mut txs = vec![];
   for i in 0 .. 10 {
     let tx = TestSignableTransaction {
       payments: vec![(TestAddress(i), ((i + 1) * 100).into())],
       change: true,
     };
     TransactionsToSign::<TestSignableTransaction>::send(&mut db_txn, &key, &tx);
+    txs.push(tx);
   }
 
-  for i in 0 .. 10 {
-    let expected_tx = TestSignableTransaction {
-      payments: vec![(TestAddress(i), ((i + 1) * 100).into())],
-      change: true,
-    };
+  for expected_tx in txs {
     let received_tx =
       TransactionsToSign::<TestSignableTransaction>::try_recv(&mut db_txn, &key).unwrap();
     assert_eq!(received_tx, expected_tx);

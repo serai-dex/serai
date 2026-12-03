@@ -585,8 +585,10 @@ impl<S: ScannerFeed, P: TransactionPlanner<S, ()>> SchedulerTrait<S> for Schedul
 mod fulfill {
   use ciphersuite::WrappedGroup as _;
   use dalek_ff_group::Ed25519;
-  use scheduler_test_primitives::*;
+
   use serai_db::{Db as _, MemDb};
+
+  use scheduler_test_primitives::*;
 
   use super::*;
 
@@ -610,7 +612,7 @@ mod fulfill {
     assert_eq!(key_eventualities.len(), 1);
 
     let outputs = Db::<TestFeed>::outputs(&txn, key, ExternalCoin::Monero).unwrap();
-    assert!(outputs.is_empty());
+    assert_eq!(outputs, []);
 
     let queued_payments = Db::<TestFeed>::queued_payments(&txn, key, ExternalCoin::Monero).unwrap();
     assert!(queued_payments.is_empty());
@@ -674,7 +676,7 @@ mod fulfill {
     assert_eq!(key_eventualities.len(), 0);
 
     let outputs = Db::<TestFeed>::outputs(&txn, key, ExternalCoin::Monero).unwrap();
-    assert!(outputs.is_empty());
+    assert_eq!(outputs, []);
 
     let queued_payments = Db::<TestFeed>::queued_payments(&txn, key, ExternalCoin::Monero).unwrap();
     let (queued_addresses, queued_amounts) = get_addresses_and_amounts(&queued_payments);
@@ -710,7 +712,7 @@ mod fulfill {
     assert_eq!(key_eventualities.len(), 1);
 
     let outputs = Db::<TestFeed>::outputs(&txn, key, ExternalCoin::Monero).unwrap();
-    assert!(outputs.is_empty());
+    assert_eq!(outputs, []);
 
     let queued_payments = Db::<TestFeed>::queued_payments(&txn, key, ExternalCoin::Monero).unwrap();
     let (queued_addresses, queued_amounts) = get_addresses_and_amounts(&queued_payments);
@@ -719,6 +721,8 @@ mod fulfill {
 
     let tx_to_sign =
       TransactionsToSign::<TestSignableTransaction>::try_recv(&mut txn, &key).unwrap();
+    // TODO: `100 - TestSignableTransaction::calculate_fee()`, instead of hardcoding `80`
+    // This may be best done by having a helper for `calculate_fee`, with a simper set of arguments
     assert_eq!(tx_to_sign.payments, vec![(TestAddress(0), 80)]);
   }
 
@@ -742,7 +746,7 @@ mod fulfill {
     assert_eq!(key_eventualities.len(), 1);
 
     let outputs = Db::<TestFeed>::outputs(&txn, key, ExternalCoin::Monero).unwrap();
-    assert!(outputs.is_empty());
+    assert_eq!(outputs, []);
 
     let queued_payments = Db::<TestFeed>::queued_payments(&txn, key, ExternalCoin::Monero).unwrap();
     assert!(queued_payments.is_empty());
@@ -785,7 +789,7 @@ mod fulfill {
 
     let retiring_key_outputs =
       Db::<TestFeed>::outputs(&txn, retiring_key, ExternalCoin::Monero).unwrap();
-    assert!(retiring_key_outputs.is_empty());
+    assert_eq!(retiring_key_outputs, []);
     let new_key_outputs = Db::<TestFeed>::outputs(&txn, new_key, ExternalCoin::Monero).unwrap();
     assert_eq!(new_key_outputs, vec![TestOutput(1000)]);
 
@@ -882,17 +886,22 @@ mod fulfill {
     assert_eq!(key_eventualities.len(), 1);
 
     let outputs = Db::<TestFeed>::outputs(&txn, key, ExternalCoin::Monero).unwrap();
-    assert!(outputs.is_empty());
+    assert_eq!(outputs, []);
 
     let queued_payments = Db::<TestFeed>::queued_payments(&txn, key, ExternalCoin::Monero).unwrap();
     assert!(queued_payments.is_empty());
 
     let tx_to_sign =
       TransactionsToSign::<TestSignableTransaction>::try_recv(&mut txn, &key).unwrap();
-    assert_eq!(tx_to_sign.payments, [(TestAddress(u32::MAX), 587), (TestAddress(u32::MAX), 388)]);
+    const BRANCH_A: u64 = (100 + 200 + 300) - 25_u64.div_ceil(2);
+    const BRANCH_B: u64 = 400 - (25 / 2);
+    assert_eq!(
+      tx_to_sign.payments,
+      [(TestAddress(u32::MAX), BRANCH_A), (TestAddress(u32::MAX), BRANCH_B)]
+    );
     assert!(tx_to_sign.change);
 
-    for amount in [Amount(587), Amount(388)] {
+    for amount in [Amount(BRANCH_A), Amount(BRANCH_B)] {
       let leaves = Db::<TestFeed>::take_pending_branch(
         &mut txn,
         key,
@@ -906,11 +915,11 @@ mod fulfill {
       let (addresses, amounts) = get_addresses_and_amounts(&payments);
 
       match amount {
-        Amount(587) => {
+        Amount(amount) if amount == BRANCH_A => {
           assert_eq!(addresses, vec![TestAddress(0), TestAddress(1), TestAddress(2)]);
           assert_eq!(amounts, vec![100, 200, 300]);
         }
-        Amount(388) => {
+        Amount(amount) if amount == BRANCH_B => {
           assert_eq!(addresses, vec![TestAddress(3)]);
           assert_eq!(amounts, vec![400]);
         }
@@ -1005,8 +1014,8 @@ mod fulfillable_payments {
     assert_eq!(fulfilled_amounts, vec![100, 200]);
 
     let (queue_after_addresses, queue_after_amounts) = get_addresses_and_amounts(&queue_after);
-    assert!(queue_after_addresses.is_empty());
-    assert!(queue_after_amounts.is_empty());
+    assert_eq!(queue_after_addresses, []);
+    assert_eq!(queue_after_amounts, []);
   }
 
   #[test]

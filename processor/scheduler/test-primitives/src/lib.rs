@@ -5,6 +5,8 @@
 use core::fmt;
 use std::{collections::HashMap, io};
 
+use rand_core::{CryptoRng, RngCore};
+
 use borsh::{BorshSerialize, BorshDeserialize};
 
 use ciphersuite::WrappedGroup;
@@ -13,10 +15,7 @@ use frost::{
   FrostError, Participant, ThresholdKeys,
   sign::{CachedPreprocess, PreprocessMachine, SignMachine, SignatureMachine, Writable},
 };
-use primitives::{Payment, ReceivedOutput};
-use rand_core::{CryptoRng, RngCore};
-use scanner::{AddressFor, BlockFor, KeyFor, OutputFor, ScannerFeed};
-use scheduler_primitives::SignableTransaction;
+
 use serai_primitives::{
   address::ExternalAddress,
   balance::{Amount, ExternalBalance},
@@ -24,6 +23,9 @@ use serai_primitives::{
   network_id::ExternalNetworkId,
 };
 
+use primitives::{Payment, ReceivedOutput};
+use scanner::{AddressFor, BlockFor, KeyFor, OutputFor, ScannerFeed};
+use scheduler_primitives::SignableTransaction;
 use utxo_scheduler_primitives::{PlannedTransaction, TransactionPlanner};
 
 /// A Monero payment of `amount` to `TestAddress(address)`.

@@ -1,7 +1,7 @@
 mod tree_transaction {
-  use scheduler_test_primitives::*;
   use serai_primitives::coin::ExternalCoin;
   use serai_processor_utxo_scheduler_primitives::TreeTransaction;
+  use scheduler_test_primitives::*;
 
   #[test]
   #[should_panic(expected = "assertion failed: input_value <= self.value()")]
