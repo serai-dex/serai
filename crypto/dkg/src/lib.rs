@@ -7,9 +7,11 @@ use core::{
   ops::Deref as _,
   fmt::{self, Debug},
 };
-use std_shims::{prelude::*, sync::Arc, collections::HashMap, io};
+extern crate alloc;
+use alloc::{boxed::Box, sync::Arc};
+use std_shims::{prelude::*, collections::HashMap, io};
 
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::{Zeroize as _, ZeroizeOnDrop, Zeroizing};
 
 use ciphersuite::{
   group::{
@@ -19,21 +21,27 @@ use ciphersuite::{
   GroupIo,
 };
 
-/// The ID of a participant, defined as a non-zero u16.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Zeroize)]
+/// The ID of a participant.
+///
+/// This is defined as a non-zero [`u16`].
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Participant(u16);
 impl Participant {
-  /// Create a new Participant identifier from a u16.
+  /// Create a new Participant identifier from a [`u16`].
   pub const fn new(i: u16) -> Option<Participant> {
     if i == 0 { None } else { Some(Participant(i)) }
   }
 
   /// Convert a Participant identifier to bytes.
+  ///
+  /// This is scheduled for removal as it's unclear in which method, and no inverse is provided.
+  // TODO
+  #[doc(hidden)]
   pub const fn to_bytes(&self) -> [u8; 2] {
     self.0.to_le_bytes()
   }
 
-  /// Create an iterator over participant indexes.
+  /// Create an iterator over all possible participant indexes.
   pub fn iter() -> impl Iterator<Item = Participant> {
     struct ParticipantIterator(u16);
     impl Iterator for ParticipantIterator {
@@ -60,10 +68,9 @@ impl fmt::Display for Participant {
 }
 
 /// Errors encountered when working with threshold keys.
-#[derive(Clone, PartialEq, Eq, Debug, thiserror::Error)]
+#[derive(Clone, Debug)]
 pub enum DkgError {
   /// A parameter was zero.
-  #[error("a parameter was 0 (threshold {t}, participants {n})")]
   ZeroParameter {
     /// The specified threshold.
     t: u16,
@@ -72,7 +79,6 @@ pub enum DkgError {
   },
 
   /// The threshold exceeded the amount of participants.
-  #[error("invalid threshold (max {n}, got {t})")]
   InvalidThreshold {
     /// The specified threshold.
     t: u16,
@@ -81,7 +87,6 @@ pub enum DkgError {
   },
 
   /// Invalid participant identifier.
-  #[error("invalid participant (1 <= participant <= {n}, yet participant is {participant})")]
   InvalidParticipant {
     /// The total amount of participants.
     n: u16,
@@ -90,7 +95,6 @@ pub enum DkgError {
   },
 
   /// An incorrect amount of participants was specified.
-  #[error("incorrect amount of verification shares (n = {n} yet {shares} provided)")]
   IncorrectAmountOfVerificationShares {
     /// The amount of participants.
     n: u16,
@@ -99,11 +103,9 @@ pub enum DkgError {
   },
 
   /// An inapplicable method of interpolation was specified.
-  #[error("inapplicable method of interpolation ({0})")]
   InapplicableInterpolation(&'static str),
 
   /// An incorrect amount of participants was specified.
-  #[error("incorrect amount of participants. {t} <= amount <= {n}, yet amount is {amount}")]
   IncorrectAmountOfParticipants {
     /// The threshold required.
     t: u16,
@@ -114,16 +116,47 @@ pub enum DkgError {
   },
 
   /// A participant was duplicated.
-  #[error("a participant ({0}) was duplicated")]
   DuplicatedParticipant(Participant),
 
   /// Not participating in declared signing set.
-  #[error("not participating in declared signing set")]
   NotParticipating,
 }
 
+impl fmt::Display for DkgError {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match self {
+      Self::ZeroParameter { t, n } => {
+        write!(f, "a parameter was 0 (threshold {t}, participants {n})")
+      }
+      Self::InvalidThreshold { t, n } => {
+        write!(f, "invalid threshold (max {n}, got {t})")
+      }
+      Self::InvalidParticipant { n, participant } => {
+        write!(f, "invalid participant (1 <= participant <= {n}, yet participant is {participant})")
+      }
+      Self::IncorrectAmountOfVerificationShares { n, shares } => {
+        write!(f, "incorrect amount of verification shares (n = {n} yet {shares} provided)")
+      }
+      Self::InapplicableInterpolation(method) => {
+        write!(f, "inapplicable method of interpolation ({method})")
+      }
+      Self::IncorrectAmountOfParticipants { t, n, amount } => {
+        write!(f, "incorrect amount of participants. {t} <= amount <= {n}, yet amount is {amount}")
+      }
+      Self::DuplicatedParticipant(l) => {
+        write!(f, "a participant ({l}) was duplicated")
+      }
+      Self::NotParticipating => {
+        write!(f, "not participating in declared signing set")
+      }
+    }
+  }
+}
+
+impl core::error::Error for DkgError {}
+
 /// Parameters for a multisig.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ThresholdParams {
   /// Participants needed to sign on behalf of the group.
   t: u16,
@@ -194,20 +227,20 @@ impl ThresholdParams {
 }
 
 /// A method of interpolation.
-#[derive(Clone, PartialEq, Eq, Debug, Zeroize)]
-pub enum Interpolation<F: Zeroize + PrimeField> {
+#[derive(Clone, Debug)]
+pub enum Interpolation<F: PrimeField> {
   /// A list of constant coefficients, one for each of the secret key shares.
   /*
     There's no benefit to using a full linear combination here, as the additive term would have
     an entirely known evaluation with a fixed, public coefficient of `1`. Accordingly, the entire
     key can simply be offset with the additive term to achieve the same effect.
   */
-  Constant(Vec<F>),
+  Constant(Box<[F]>),
   /// Lagrange interpolation.
   Lagrange,
 }
 
-impl<F: Zeroize + PrimeField> Interpolation<F> {
+impl<F: PrimeField> Interpolation<F> {
   /// The interpolation factor for this participant, for the included set of participants.
   ///
   /// This MAY panic or return an undefined value for inapplicable choices of `i`, `included` (such
@@ -243,7 +276,7 @@ impl<F: Zeroize + PrimeField> Interpolation<F> {
 /// This is the 'core' structure containing all relevant data, expected to be wrapped into an
 /// heap-allocated pointer to minimize copies on the stack (`ThresholdKeys`, the publicly exposed
 /// type).
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 struct ThresholdCore<C: GroupIo> {
   params: ThresholdParams,
   group_key: C::G,
@@ -264,32 +297,52 @@ impl<C: GroupIo> fmt::Debug for ThresholdCore<C> {
   }
 }
 
-impl<C: GroupIo> Zeroize for ThresholdCore<C> {
-  fn zeroize(&mut self) {
+impl<C: GroupIo> Drop for ThresholdCore<C> {
+  fn drop(&mut self) {
     let Self { params, group_key, verification_shares, interpolation, secret_share } = self;
 
-    params.zeroize();
+    let ThresholdParams { t, n, i } = params;
+    t.zeroize();
+    n.zeroize();
+    i.0.zeroize();
+
     group_key.zeroize();
+
     for share in verification_shares.values_mut() {
       share.zeroize();
     }
-    interpolation.zeroize();
+
+    match interpolation {
+      Interpolation::Constant(weights) => weights.zeroize(),
+      Interpolation::Lagrange => {}
+    }
+    *interpolation = Interpolation::Lagrange;
+
     secret_share.zeroize();
   }
 }
+impl<C: GroupIo> ZeroizeOnDrop for ThresholdCore<C> {}
 
 /// Threshold keys usable for signing.
-#[derive(Clone, Debug, Zeroize)]
+#[derive(Clone, Debug)]
 pub struct ThresholdKeys<C: GroupIo> {
   // Core keys.
-  #[zeroize(skip)]
-  core: Arc<Zeroizing<ThresholdCore<C>>>,
+  core: Arc<ThresholdCore<C>>,
 
   // Scalar applied to these keys.
   scalar: C::F,
   // Offset applied to these keys.
   offset: C::F,
 }
+
+impl<C: GroupIo> Drop for ThresholdKeys<C> {
+  fn drop(&mut self) {
+    let Self { core: _, scalar, offset } = self;
+    scalar.zeroize();
+    offset.zeroize();
+  }
+}
+impl<C: GroupIo> ZeroizeOnDrop for ThresholdKeys<C> {}
 
 /// View of keys, interpolated and with the expected linear combination taken for usage.
 #[derive(Clone)]
@@ -319,8 +372,8 @@ impl<C: GroupIo> fmt::Debug for ThresholdView<C> {
   }
 }
 
-impl<C: GroupIo> Zeroize for ThresholdView<C> {
-  fn zeroize(&mut self) {
+impl<C: GroupIo> Drop for ThresholdView<C> {
+  fn drop(&mut self) {
     let Self {
       interpolation,
       scalar,
@@ -332,11 +385,18 @@ impl<C: GroupIo> Zeroize for ThresholdView<C> {
       verification_shares,
     } = self;
 
-    interpolation.zeroize();
+    match interpolation {
+      Interpolation::Constant(weights) => weights.zeroize(),
+      Interpolation::Lagrange => {}
+    }
+    *interpolation = Interpolation::Lagrange;
+
     scalar.zeroize();
     offset.zeroize();
     group_key.zeroize();
-    included.zeroize();
+    for i in included {
+      i.0.zeroize();
+    }
     secret_share.zeroize();
     for share in original_verification_shares.values_mut() {
       share.zeroize();
@@ -346,6 +406,7 @@ impl<C: GroupIo> Zeroize for ThresholdView<C> {
     }
   }
 }
+impl<C: GroupIo> ZeroizeOnDrop for ThresholdView<C> {}
 
 impl<C: GroupIo> ThresholdKeys<C> {
   /// Create a new set of ThresholdKeys.
@@ -386,13 +447,13 @@ impl<C: GroupIo> ThresholdKeys<C> {
       t.iter().map(|i| verification_shares[i] * interpolation.interpolation_factor(*i, &t)).sum();
 
     Ok(ThresholdKeys {
-      core: Arc::new(Zeroizing::new(ThresholdCore {
+      core: Arc::new(ThresholdCore {
         params,
         interpolation,
         secret_share,
         group_key,
         verification_shares,
-      })),
+      }),
       scalar: C::F::ONE,
       offset: C::F::ZERO,
     })
@@ -403,7 +464,8 @@ impl<C: GroupIo> ThresholdKeys<C> {
   /// This scalar is ephemeral and will not be included when these keys are serialized. The
   /// scalar is applied on top of any already-existing scalar/offset.
   ///
-  /// Returns `None` if the scalar is equal to `0`.
+  /// This returns `None` if the scalar is equal to `0`.
+  // TODO: `CtOption`
   #[must_use]
   pub fn scale(mut self, scalar: C::F) -> Option<ThresholdKeys<C>> {
     if bool::from(scalar.is_zero()) {
@@ -466,8 +528,10 @@ impl<C: GroupIo> ThresholdKeys<C> {
     self.core.verification_shares[&l]
   }
 
-  /// Obtain a view of these keys, interpolated for the specified signing set, with the specified
-  /// linear combination taken.
+  /// Obtain a view of these keys.
+  ///
+  /// This view will be interpolated for the specified signing set, with the specified linear
+  /// combination taken.
   pub fn view(&self, mut included: Vec<Participant>) -> Result<ThresholdView<C>, DkgError> {
     if (included.len() < self.params().t.into()) ||
       (usize::from(self.params().n()) < included.len())
@@ -546,7 +610,7 @@ impl<C: GroupIo> ThresholdKeys<C> {
   pub fn write<W: io::Write>(&self, writer: &mut W) -> io::Result<()> {
     writer.write_all(&self.core.params.t.to_le_bytes())?;
     writer.write_all(&self.core.params.n.to_le_bytes())?;
-    writer.write_all(&self.core.params.i.to_bytes())?;
+    writer.write_all(&u16::from(self.core.params.i).to_le_bytes())?;
     match &self.core.interpolation {
       Interpolation::Constant(c) => {
         writer.write_all(&[0])?;
@@ -602,7 +666,7 @@ impl<C: GroupIo> ThresholdKeys<C> {
         for _ in 0 .. n {
           res.push(C::read_F(&mut reader)?);
         }
-        res
+        res.into_boxed_slice()
       }),
       1 => Interpolation::Lagrange,
       _ => Err(io::Error::other("invalid interpolation method"))?,
@@ -673,4 +737,37 @@ impl<C: GroupIo> ThresholdView<C> {
   pub fn verification_share(&self, l: Participant) -> C::G {
     self.verification_shares[&l]
   }
+}
+
+#[test]
+fn participant_iter() {
+  assert_eq!(
+    Participant::iter().map(u16::from).collect::<Box<[_]>>(),
+    (1 ..= u16::MAX).collect::<Box<[_]>>()
+  );
+
+  assert_eq!(
+    ThresholdParams::new(1, 1, Participant::new(1).unwrap())
+      .unwrap()
+      .all_participant_indexes()
+      .map(u16::from)
+      .collect::<Box<[_]>>(),
+    (1 ..= 1).collect::<Box<[_]>>()
+  );
+  assert_eq!(
+    ThresholdParams::new(1, 5, Participant::new(1).unwrap())
+      .unwrap()
+      .all_participant_indexes()
+      .map(u16::from)
+      .collect::<Box<[_]>>(),
+    (1 ..= 5).collect::<Box<[_]>>()
+  );
+  assert_eq!(
+    ThresholdParams::new(1, u16::MAX, Participant::new(1).unwrap())
+      .unwrap()
+      .all_participant_indexes()
+      .map(u16::from)
+      .collect::<Box<[_]>>(),
+    (1 ..= u16::MAX).collect::<Box<[_]>>()
+  );
 }

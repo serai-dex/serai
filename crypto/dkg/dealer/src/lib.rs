@@ -82,3 +82,58 @@ pub fn key_gen<R: RngCore + CryptoRng, C: GroupIo>(
   let key = Zeroizing::new(C::F::random(&mut *rng));
   share::<R, C>(rng, key, threshold, participants)
 }
+
+#[test]
+fn ristretto() {
+  use rand_core::OsRng;
+
+  use ciphersuite::WrappedGroup;
+  use dalek_ff_group::Ristretto;
+
+  const THRESHOLD: u16 = 3;
+  const PARTICIPANTS: u16 = 5;
+
+  let key = Zeroizing::new(<Ristretto as WrappedGroup>::F::random(&mut OsRng));
+  let public_key = Ristretto::generator() * *key;
+  let keys = share::<_, Ristretto>(&mut OsRng, key, THRESHOLD, PARTICIPANTS).unwrap();
+
+  let mut verification_shares = HashMap::new();
+  for keys in keys.values() {
+    verification_shares.insert(
+      keys.params().i(),
+      <Ristretto as WrappedGroup>::generator() * **keys.original_secret_share(),
+    );
+  }
+
+  // All created keys should have a consistent view of each other
+  assert_eq!(keys.len(), usize::from(PARTICIPANTS));
+  for (i, keys) in &keys {
+    assert_eq!(keys.params().i(), *i);
+    assert_eq!(keys.params().t(), THRESHOLD);
+    assert_eq!(keys.params().n(), PARTICIPANTS);
+    for (l, verification_share) in &verification_shares {
+      assert_eq!(keys.original_verification_share(*l), *verification_share);
+    }
+    assert_eq!(keys.group_key(), public_key);
+  }
+
+  // The keys should (de)serialize successfully
+  for keys in keys.values() {
+    let serialization = keys.serialize();
+    let mut serialization = serialization.as_slice();
+    let deserialized = ThresholdKeys::<Ristretto>::read(&mut serialization).unwrap();
+    assert_eq!(serialization, []);
+
+    assert_eq!(deserialized.current_scalar(), <Ristretto as WrappedGroup>::F::ONE);
+    assert_eq!(deserialized.current_offset(), <Ristretto as WrappedGroup>::F::ZERO);
+    assert_eq!(keys.params(), deserialized.params());
+    assert_eq!(keys.original_group_key(), deserialized.original_group_key());
+    assert!(matches!(keys.interpolation(), Interpolation::Lagrange));
+    assert!(matches!(deserialized.interpolation(), Interpolation::Lagrange));
+    assert_eq!(keys.group_key(), deserialized.group_key());
+    assert_eq!(keys.original_secret_share(), deserialized.original_secret_share());
+    for l in Participant::iter().take(usize::from(PARTICIPANTS)) {
+      assert_eq!(keys.original_verification_share(l), deserialized.original_verification_share(l));
+    }
+  }
+}

@@ -1,7 +1,9 @@
 # Distributed Key Generation - MuSig
 
-This implements the MuSig key aggregation protocol for the
-[`dkg`](https://docs.rs/dkg) crate's types.
+This implements the
+[MuSig key generation protocol](https://eprint.iacr.org/2018/068) with the
+[`dkg`](https://docs.rs/dkg) crate's types. Note the multiset of keys is
+restricted to a set for practical reasons.
 
 This crate was originally part of (in some form) the `dkg` crate, which was
 [audited by Cypher Stack in March 2023](

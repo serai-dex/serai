@@ -14,7 +14,7 @@ use ciphersuite::GroupIo;
 pub use dkg::*;
 
 /// Errors encountered when recovering a secret-shared key`.
-#[derive(Clone, PartialEq, Eq, Debug, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum RecoveryError {
   /// No keys were provided.
   #[error("no keys provided")]

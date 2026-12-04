@@ -3,12 +3,10 @@
 #![deny(missing_docs)]
 #![no_std]
 
-use core::ops::Deref as _;
-use std_shims::{
-  vec,
-  vec::Vec,
-  collections::{HashSet, HashMap},
-};
+use core::{ops::Deref as _, fmt};
+extern crate alloc;
+use alloc::{vec::Vec, vec};
+use std_shims::collections::{HashSet, HashMap};
 
 use zeroize::Zeroizing;
 
@@ -21,7 +19,7 @@ pub use dkg::*;
 mod tests;
 
 /// Errors encountered when calculating a MuSig-aggregated key.
-#[derive(Clone, PartialEq, Eq, Debug, thiserror::Error)]
+#[derive(Clone, thiserror::Error)]
 pub enum MusigKeyError<C: Ciphersuite> {
   /// No keys were provided.
   #[error("no keys provided")]
@@ -39,18 +37,42 @@ pub enum MusigKeyError<C: Ciphersuite> {
   DuplicatedParticipant(C::G),
 }
 
+impl<C: Ciphersuite> fmt::Debug for MusigKeyError<C> {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match self {
+      Self::NoKeysProvided => f.debug_struct("MusigKeyError::NoKeysProvided").finish(),
+      Self::TooManyKeysProvided { max, provided } => f
+        .debug_struct("MusigKeyError::TooManyKeysProvided")
+        .field("max", max)
+        .field("provided", provided)
+        .finish(),
+      Self::DuplicatedParticipant(participant) => {
+        f.debug_struct("MusigKeyError::DuplicatedParticipant").field("0", participant).finish()
+      }
+    }
+  }
+}
+
 /// Errors encountered when working with threshold keys.
-#[derive(Clone, PartialEq, Eq, Debug, thiserror::Error)]
+#[derive(Clone, thiserror::Error)]
 pub enum MusigError<C: Ciphersuite> {
   /// An error with regard to the validity of the key which would be made.
   #[error("error with what would be the MuSig key ({0})")]
   MusigKeyError(MusigKeyError<C>),
-  /// Participating, yet our public key wasn't found in the list of keys.
-  #[error("private key's public key wasn't present in the list of public keys")]
-  NotPresent,
   /// An error propagated from the underlying `dkg` crate.
   #[error("error from dkg ({0})")]
   DkgError(DkgError),
+}
+
+impl<C: Ciphersuite> fmt::Debug for MusigError<C> {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match self {
+      Self::MusigKeyError(error) => {
+        f.debug_struct("MusigError::MusigKeyError").field("0", error).finish()
+      }
+      Self::DkgError(error) => f.debug_struct("MusigError::DkgError").field("0", error).finish(),
+    }
+  }
 }
 
 fn check_keys<C: Ciphersuite>(keys: &[C::G]) -> Result<u16, MusigKeyError<C>> {
@@ -109,7 +131,7 @@ fn musig_key_multiexp<C: Ciphersuite>(
 
 /// The group key resulting from using this library's MuSig key aggregation.
 ///
-/// This key will be derived from the list as it is, with the exact ordering affecting the
+/// The resulting key will be derived from the list as it is, with the exact ordering affecting the
 /// resulting key.
 ///
 /// This function executes in variable time and MUST NOT be used with secret data.
@@ -122,7 +144,7 @@ pub fn musig_key_vartime<C: Ciphersuite>(
 
 /// The group key resulting from using this library's MuSig key aggregation.
 ///
-/// This key will be derived from the list as it is, with the exact ordering affecting the
+/// The resulting key will be derived from the list as it is, with the exact ordering affecting the
 /// resulting key.
 pub fn musig_key<C: Ciphersuite>(
   context: [u8; 32],
@@ -140,12 +162,12 @@ pub fn musig<C: Ciphersuite>(
   private_key: Zeroizing<C::F>,
   keys: &[C::G],
 ) -> Result<ThresholdKeys<C>, MusigError<C>> {
+  let keys_len: u16 = check_keys::<C>(keys).map_err(MusigError::MusigKeyError)?;
+
   let our_pub_key = C::generator() * private_key.deref();
   let Some(our_i) = keys.iter().position(|key| *key == our_pub_key) else {
     Err(MusigError::DkgError(DkgError::NotParticipating))?
   };
-
-  let keys_len: u16 = check_keys::<C>(keys).map_err(MusigError::MusigKeyError)?;
 
   let params = ThresholdParams::new(
     keys_len,
@@ -176,7 +198,7 @@ pub fn musig<C: Ciphersuite>(
 
   ThresholdKeys::new(
     params,
-    Interpolation::Constant(binding_factors),
+    Interpolation::Constant(binding_factors.into_boxed_slice()),
     private_key,
     verification_shares,
   )

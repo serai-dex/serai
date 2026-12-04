@@ -25,6 +25,10 @@ std-shims = { version = "0.1", path = "../../../common/std-shims", default-featu
 ciphersuite = { path = "../../ciphersuite", version = "0.4.1", default-features = false }
 dkg = { path = "../", version = "0.6", default-features = false }
 
+[dev-dependencies]
+rand_core = { version = "0.6", default-features = false, features = ["getrandom"] }
+dalek-ff-group = { path = "../../dalek-ff-group" }
+
 [features]
 std = [
   "zeroize/std",

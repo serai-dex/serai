@@ -2197,7 +2197,6 @@ version = "0.6.1"
 dependencies = [
  "ciphersuite 0.4.2",
  "std-shims 0.1.5",
- "thiserror 2.0.21",
  "zeroize",
 ]
 
@@ -2206,6 +2205,7 @@ name = "dkg-dealer"
 version = "0.6.0"
 dependencies = [
  "ciphersuite 0.4.2",
+ "dalek-ff-group",
  "dkg",
  "rand_core 0.6.4",
  "std-shims 0.1.5",
