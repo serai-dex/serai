@@ -42,6 +42,9 @@ pub fn message_queue(
 COPY --from=builder --chown=messagequeue /serai/bin/serai-message-queue-server /bin
 COPY --from=builder --chown=messagequeue /serai/AGPL-3.0 .
 
+# listen for environment variables from secret store
+EXPOSE 59119
+
 # Run message-queue
 EXPOSE 2287
 CMD {env_vars_str} serai-message-queue-server

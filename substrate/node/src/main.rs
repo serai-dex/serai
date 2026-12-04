@@ -256,6 +256,7 @@ fn main() {
           "bob" => sp_keyring::sr25519::Keyring::Bob,
           "charlie" => sp_keyring::sr25519::Keyring::Charlie,
           "dave" => sp_keyring::sr25519::Keyring::Dave,
+          "eve" => sp_keyring::sr25519::Keyring::Eve,
           _ => panic!(r#"unrecognized identity: "{identity}""#),
         })
         .to_seed();

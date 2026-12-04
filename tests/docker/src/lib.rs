@@ -9,6 +9,9 @@ use std::{
 
 use dockertest::{LogSource, LogAction, LogPolicy, LogOptions};
 
+mod secret_store;
+pub use secret_store::provide_environment;
+
 pub fn handle(desc: &str) -> String {
   static UNIQUE_ID: LazyLock<Mutex<u16>> = LazyLock::new(|| Mutex::new(0));
   let mut unique_id_lock = UNIQUE_ID.lock().unwrap();

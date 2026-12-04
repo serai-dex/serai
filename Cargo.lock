@@ -658,6 +658,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "android_system_properties"
+version = "0.1.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "204ddd8b860c1ff4b89d3cef1d23180caa4d0c34d34c9c2b009bc441ffb94d0f"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "anstyle"
 version = "1.0.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1368,6 +1377,19 @@ dependencies = [
  "cipher",
  "poly1305",
  "zeroize",
+]
+
+[[package]]
+name = "chrono"
+version = "0.4.45"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
+dependencies = [
+ "iana-time-zone",
+ "js-sys",
+ "num-traits",
+ "wasm-bindgen",
+ "windows-link",
 ]
 
 [[package]]
@@ -3438,6 +3460,30 @@ dependencies = [
  "pin-project-lite",
  "tokio",
  "tower-service",
+]
+
+[[package]]
+name = "iana-time-zone"
+version = "0.1.65"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470"
+dependencies = [
+ "android_system_properties",
+ "core-foundation-sys",
+ "iana-time-zone-haiku",
+ "js-sys",
+ "log",
+ "wasm-bindgen",
+ "windows-core",
+]
+
+[[package]]
+name = "iana-time-zone-haiku"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -7511,6 +7557,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "serai-coordinator-tests"
+version = "0.1.0"
+dependencies = [
+ "bitvec",
+ "blake2 0.11.0",
+ "borsh",
+ "ciphersuite 0.4.2",
+ "ciphersuite-kp256",
+ "dalek-ff-group",
+ "dkg",
+ "dockertest",
+ "embedwards25519",
+ "hex",
+ "rand_core 0.6.4",
+ "schnorrkel",
+ "secq256k1",
+ "serai-abi",
+ "serai-client",
+ "serai-cosign-types",
+ "serai-docker-tests",
+ "serai-message-queue",
+ "serai-message-queue-client",
+ "serai-message-queue-tests",
+ "serai-processor-messages",
+ "sp-core",
+ "tokio",
+ "zeroize",
+]
+
+[[package]]
 name = "serai-coordinator-tributary"
 version = "0.1.0"
 dependencies = [
@@ -7613,8 +7689,14 @@ dependencies = [
 name = "serai-docker-tests"
 version = "0.1.0"
 dependencies = [
+ "blake2 0.10.6",
+ "chacha20 0.9.1",
+ "chrono",
+ "curve25519-dalek 4.1.3",
  "dockertest",
  "jiff",
+ "rand_core 0.6.4",
+ "tokio",
 ]
 
 [[package]]
