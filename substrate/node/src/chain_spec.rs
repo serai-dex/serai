@@ -2,10 +2,7 @@ use std::{sync::Arc, fs};
 
 use rand_core::OsRng;
 use zeroize::Zeroizing;
-use ciphersuite::{
-  group::ff::{Field as _, PrimeField as _},
-  WrappedGroup,
-};
+use ciphersuite::{group::ff::PrimeField as _, WrappedGroup, WithPreferredHash};
 use dalek_ff_group::Ristretto;
 use embedwards25519::Embedwards25519;
 use secq256k1::Secq256k1;
@@ -55,12 +52,25 @@ fn insecure_keypair_from_name(name: &'static str) -> Pair {
 ///
 /// This will have effectively no entropy and MUST NOT be used except for testing purposes.
 fn insecure_account_from_name(name: &'static str) -> SeraiAddress {
-  Pair::from_seed(&sp_crypto_hashing::blake2_256(format!("//{name}").as_bytes())).public().into()
+  validator_identity_for_dev_seed(&format!("//{name}"))
+}
+
+/// Create an insecure private key from a given name for the given curve parameter.
+///
+/// This will have effectively no entropy and MUST NOT be used except for testing purposes.
+fn insecure_arbitrary_key_from_name<C: WithPreferredHash>(name: &str) -> C::F {
+  C::hash_to_F([b"insecure arbitrary key".as_slice(), name.as_bytes()].concat())
 }
 
 /// Create a list of insecure auxiliary keys for the specified validator.
 fn insecure_auxiliary_keys(name: &'static str) -> Vec<SignedEmbeddedEllipticCurveKeys> {
   let validator = insecure_account_from_name(name);
+
+  // These are derived from the name so every node builds the same genesis.
+  let embedwards25519_key =
+    Zeroizing::new(insecure_arbitrary_key_from_name::<Embedwards25519>(name));
+  let secq256k1_key = Zeroizing::new(insecure_arbitrary_key_from_name::<Secq256k1>(name));
+
   vec![
     SignedEmbeddedEllipticCurveKeys::serai(
       &mut OsRng,
@@ -75,20 +85,16 @@ fn insecure_auxiliary_keys(name: &'static str) -> Vec<SignedEmbeddedEllipticCurv
     SignedEmbeddedEllipticCurveKeys::bitcoin(
       &mut OsRng,
       validator,
-      &Zeroizing::new(<Embedwards25519 as WrappedGroup>::F::random(&mut OsRng)),
-      &Zeroizing::new(<Secq256k1 as WrappedGroup>::F::random(&mut OsRng)),
+      &embedwards25519_key,
+      &secq256k1_key,
     ),
     SignedEmbeddedEllipticCurveKeys::ethereum(
       &mut OsRng,
       validator,
-      &Zeroizing::new(<Embedwards25519 as WrappedGroup>::F::random(&mut OsRng)),
-      &Zeroizing::new(<Secq256k1 as WrappedGroup>::F::random(&mut OsRng)),
+      &embedwards25519_key,
+      &secq256k1_key,
     ),
-    SignedEmbeddedEllipticCurveKeys::monero(
-      &mut OsRng,
-      validator,
-      &Zeroizing::new(<Embedwards25519 as WrappedGroup>::F::random(&mut OsRng)),
-    ),
+    SignedEmbeddedEllipticCurveKeys::monero(&mut OsRng, validator, &embedwards25519_key),
   ]
 }
 
@@ -139,7 +145,8 @@ fn genesis(
   protocol_id: &'static str,
   config: &GenesisConfig,
 ) -> ChainSpec {
-  let bin = wasm_binary(env, matches!(chain_type, ChainType::Development));
+  // assume dev environment as long as chain is not `Live`.
+  let bin = wasm_binary(env, !matches!(chain_type, ChainType::Live));
   let hash = sp_crypto_hashing::blake2_256(&bin).to_vec();
 
   let mut chain_spec = ChainSpecBuilder::new(&bin, None)

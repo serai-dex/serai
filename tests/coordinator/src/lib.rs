@@ -1,8 +1,9 @@
-#![expect(clippy::needless_pass_by_ref_mut)] // False positives
+#![expect(clippy::std_instead_of_alloc)]
 
+use core::time::Duration;
 use std::{
   sync::{OnceLock, Arc},
-  time::Duration,
+  collections::HashMap,
 };
 
 use tokio::{
@@ -10,29 +11,48 @@ use tokio::{
   sync::{Mutex as AsyncMutex, mpsc},
 };
 
-use rand_core::{RngCore, OsRng};
-
+use rand_core::{RngCore as _, OsRng};
 use zeroize::Zeroizing;
-
+use blake2::{
+  digest::{consts::U32, Digest as _},
+  Blake2b,
+};
 use ciphersuite::{
-  group::{ff::PrimeField, GroupEncoding},
-  WrappedGroup,
+  group::{ff::PrimeField as _, GroupEncoding as _},
+  WrappedGroup, WithPreferredHash,
 };
 use dalek_ff_group::Ristretto;
 use embedwards25519::Embedwards25519;
 use secq256k1::Secq256k1;
 
-use serai_client::primitives::ExternalNetworkId;
+use serai_abi::primitives::network_id::ExternalNetworkId;
+
+use serai_message_queue::{Service, Metadata};
+use serai_message_queue_client::Client as MessageQueue;
+use serai_client::serai::Serai;
+use serai_cosign_types::{COSIGN_CONTEXT, Cosign};
+
+use sp_core::{sr25519::Pair, Pair as _};
 
 use messages::{
-  coordinator::{SubstrateSignableId, SubstrateSignId, cosign_block_msg},
   CoordinatorMessage, ProcessorMessage,
+  sign::{SignId, VariantSignId},
 };
-use serai_message_queue::{Service, Metadata, client::MessageQueue};
-
-use serai_client::Serai;
 
 use dockertest::{PullPolicy, Image, TestBodySpecification, DockerOperations};
+
+// TODO: move these 3 functions to primitives and use it everywhere?
+fn insecure_arbitrary_key_from_name<C: WithPreferredHash>(name: &str) -> C::F {
+  C::hash_to_F([b"insecure arbitrary key".as_slice(), name.as_bytes()].concat())
+}
+
+fn insecure_keypair_from_name(name: &str) -> Pair {
+  Pair::from_string(&format!("//{name}"), None).unwrap()
+}
+
+pub fn insecure_account_pair_from_name(name: &str) -> Pair {
+  Pair::from_seed(&<[u8; 32]>::from(Blake2b::<U32>::digest(format!("//{name}").as_bytes())))
+}
 
 #[cfg(test)]
 mod tests;
@@ -40,41 +60,37 @@ mod tests;
 pub fn coordinator_instance(
   name: &str,
   message_queue_key: <Ristretto as WrappedGroup>::F,
-) -> TestBodySpecification {
+) -> (TestBodySpecification, HashMap<String, String>) {
   serai_docker_tests::build("coordinator".to_owned());
 
-  TestBodySpecification::with_image(
+  let composition = TestBodySpecification::with_image(
     Image::with_repository("serai-dev-coordinator").pull_policy(PullPolicy::Never),
   )
   .replace_env(
-    [
-      ("MESSAGE_QUEUE_KEY".to_owned(), hex::encode(message_queue_key.to_repr())),
-      ("DB_PATH".to_owned(), "./coordinator-db".to_owned()),
-      ("SERAI_KEY".to_owned(), {
-        use serai_client::primitives::insecure_pair_from_name;
-        hex::encode(&insecure_pair_from_name(name).as_ref().secret.to_bytes()[.. 32])
-      }),
-      (
-        "RUST_LOG".to_owned(),
-        "serai_coordinator=trace,".to_owned() + "tributary_chain=trace," + "tendermint=trace",
-      ),
-    ]
+    [(
+      "RUST_LOG".to_owned(),
+      "serai_coordinator=trace,".to_owned() + "tributary_chain=trace," + "tendermint=trace",
+    )]
     .into(),
-  )
+  );
+
+  let environment = [
+    ("MESSAGE_QUEUE_KEY".to_owned(), hex::encode(message_queue_key.to_repr())),
+    ("DB_PATH".to_owned(), "./coordinator-db".to_owned()),
+    ("SERAI_AUXILIARY_KEY".to_owned(), {
+      hex::encode(&insecure_keypair_from_name(name).as_ref().secret.to_bytes()[.. 32])
+    }),
+  ]
+  .into();
+
+  (composition, environment)
 }
 
-pub fn serai_composition(name: &str, fast_epoch: bool) -> TestBodySpecification {
-  (if fast_epoch {
-    serai_docker_tests::build("serai-fast-epoch".to_owned());
-    TestBodySpecification::with_image(
-      Image::with_repository("serai-dev-serai-fast-epoch").pull_policy(PullPolicy::Never),
-    )
-  } else {
-    serai_docker_tests::build("serai".to_owned());
-    TestBodySpecification::with_image(
-      Image::with_repository("serai-dev-serai").pull_policy(PullPolicy::Never),
-    )
-  })
+pub fn serai_composition(name: &str) -> TestBodySpecification {
+  serai_docker_tests::build("serai".to_owned());
+  TestBodySpecification::with_image(
+    Image::with_repository("serai-dev-serai").pull_policy(PullPolicy::Never),
+  )
   .replace_env(
     [("SERAI_NAME".to_owned(), name.to_lowercase()), ("KEY".to_owned(), " ".to_owned())].into(),
   )
@@ -89,16 +105,14 @@ fn is_cosign_message(msg: &CoordinatorMessage) -> bool {
     )
   ) || matches!(
     msg,
-    CoordinatorMessage::Coordinator(
-      messages::coordinator::CoordinatorMessage::SubstratePreprocesses {
-        id: SubstrateSignId { id: SubstrateSignableId::CosigningSubstrateBlock(_), .. },
-        ..
-      }
-    ),
+    CoordinatorMessage::Sign(messages::sign::CoordinatorMessage::Preprocesses {
+      id: SignId { id: VariantSignId::Cosign(_), .. },
+      ..
+    }),
   ) || matches!(
     msg,
-    CoordinatorMessage::Coordinator(messages::coordinator::CoordinatorMessage::SubstrateShares {
-      id: SubstrateSignId { id: SubstrateSignableId::CosigningSubstrateBlock(_), .. },
+    CoordinatorMessage::Sign(messages::sign::CoordinatorMessage::Shares {
+      id: SignId { id: VariantSignId::Cosign(_), .. },
       ..
     }),
   )
@@ -130,7 +144,7 @@ impl Drop for Processor {
   fn drop(&mut self) {
     if let Some(abort_handle) = self.abort_handle.take() {
       abort_handle.abort();
-    };
+    }
   }
 }
 
@@ -151,8 +165,8 @@ impl Processor {
     // Bound execution to 60 seconds
     for _ in 0 .. 60 {
       tokio::time::sleep(Duration::from_secs(1)).await;
-      let Ok(client) = Serai::new(serai_rpc.clone()).await else { continue };
-      if client.latest_finalized_block_hash().await.is_err() {
+      let Ok(client) = Serai::new(serai_rpc.clone()) else { continue };
+      if client.latest_finalized_block_number().await.is_err() {
         continue;
       }
       break;
@@ -173,7 +187,6 @@ impl Processor {
 
     let (msg_send, msg_recv) = mpsc::unbounded_channel();
 
-    use serai_client::primitives::insecure_arbitrary_key_from_name;
     let substrate_key = Arc::new(AsyncMutex::new(None));
     let embedwards25519_evrf_key = (Embedwards25519::generator() *
       insecure_arbitrary_key_from_name::<Embedwards25519>(name))
@@ -195,15 +208,14 @@ impl Processor {
       evrf_public_keys: (
         embedwards25519_evrf_key,
         match network {
-          NetworkId::Serai => panic!("mock processor for the serai network"),
-          NetworkId::Bitcoin | NetworkId::Ethereum => {
+          ExternalNetworkId::Bitcoin | ExternalNetworkId::Ethereum => {
             let key = (Secq256k1::generator() *
               insecure_arbitrary_key_from_name::<Secq256k1>(name))
             .to_bytes();
             let key: &[u8] = key.as_ref();
             key.to_vec()
           }
-          NetworkId::Monero => embedwards25519_evrf_key.to_vec(),
+          ExternalNetworkId::Monero => embedwards25519_evrf_key.to_vec(),
         },
       ),
 
@@ -217,21 +229,22 @@ impl Processor {
           // Get new messages
           let (next_recv_id, queue) = &mut queue;
           let msg = queue.next(Service::Coordinator).await;
-          assert_eq!(msg.from, Service::Coordinator);
+          assert_eq!(msg.metadata.from, Service::Coordinator);
           assert_eq!(msg.id, *next_recv_id);
           queue.ack(Service::Coordinator, msg.id).await;
           *next_recv_id += 1;
 
-          let msg_msg = borsh::from_slice(&msg.msg).unwrap();
+          let msg_msg = borsh::from_slice(&msg.message).unwrap();
 
           // Remove any BatchReattempts clogging the pipe
           // TODO: Set up a wrapper around serai-client so we aren't throwing this away yet
           // leave it for the tests
           if matches!(
             msg_msg,
-            messages::CoordinatorMessage::Coordinator(
-              messages::coordinator::CoordinatorMessage::BatchReattempt { .. }
-            )
+            messages::CoordinatorMessage::Sign(messages::sign::CoordinatorMessage::Reattempt {
+              id: SignId { id: VariantSignId::Batch(_), .. },
+              ..
+            })
           ) {
             continue;
           }
@@ -252,66 +265,58 @@ impl Processor {
                 },
                 borsh::to_vec(&msg).unwrap(),
               )
-              .await;
+              .await
+              .unwrap();
           };
 
-          struct CurrentCosign {
-            block_number: u64,
-            block: [u8; 32],
-          }
-          static CURRENT_COSIGN: OnceLock<AsyncMutex<Option<CurrentCosign>>> = OnceLock::new();
+          static CURRENT_COSIGN: OnceLock<AsyncMutex<Option<Cosign>>> = OnceLock::new();
           let mut current_cosign =
             CURRENT_COSIGN.get_or_init(|| AsyncMutex::new(None)).lock().await;
+
+          #[expect(clippy::wildcard_enum_match_arm)]
           match msg {
             // If this is a CosignSubstrateBlock, reset the CurrentCosign
             // While technically, each processor should individually track the current cosign,
             // this is fine for current testing purposes
             CoordinatorMessage::Coordinator(
-              messages::coordinator::CoordinatorMessage::CosignSubstrateBlock { id, block_number },
+              messages::coordinator::CoordinatorMessage::CosignSubstrateBlock { session, cosign },
             ) => {
-              let SubstrateSignId {
-                id: SubstrateSignableId::CosigningSubstrateBlock(block), ..
-              } = id
-              else {
-                panic!("CosignSubstrateBlock didn't have CosigningSubstrateBlock ID")
-              };
-
-              let new_cosign = CurrentCosign { block_number, block };
-              if current_cosign.is_none() || (current_cosign.as_ref().unwrap().block != block) {
-                *current_cosign = Some(new_cosign);
+              if current_cosign.is_none() ||
+                (current_cosign.as_ref().unwrap().block_hash != cosign.block_hash)
+              {
+                *current_cosign = Some(cosign.clone());
               }
               let mut preprocess = [0; 64];
               preprocess[.. name.len()].copy_from_slice(name.as_ref());
-              send_message(
-                messages::coordinator::ProcessorMessage::CosignPreprocess {
-                  id: id.clone(),
-                  preprocesses: vec![preprocess],
-                }
-                .into(),
-              )
+              send_message(ProcessorMessage::Sign(
+                messages::sign::ProcessorMessage::Preprocesses {
+                  id: SignId {
+                    session,
+                    id: VariantSignId::Cosign(cosign.block_number),
+                    attempt: 0,
+                  },
+                  preprocesses: vec![preprocess.to_vec()],
+                },
+              ))
               .await;
             }
-            CoordinatorMessage::Coordinator(
-              messages::coordinator::CoordinatorMessage::SubstratePreprocesses { id, .. },
-            ) => {
+            CoordinatorMessage::Sign(messages::sign::CoordinatorMessage::Preprocesses {
+              id,
+              ..
+            }) => {
               // TODO: Assert the ID matches CURRENT_COSIGN
               // TODO: Verify the received preprocesses
               let mut share = [0; 32];
               share[.. name.len()].copy_from_slice(name.as_bytes());
               send_message(
-                messages::coordinator::ProcessorMessage::SubstrateShare { id, shares: vec![share] }
+                messages::sign::ProcessorMessage::Shares { id, shares: vec![share.to_vec()] }
                   .into(),
               )
               .await;
             }
-            CoordinatorMessage::Coordinator(
-              messages::coordinator::CoordinatorMessage::SubstrateShares { .. },
-            ) => {
+            CoordinatorMessage::Sign(messages::sign::CoordinatorMessage::Shares { .. }) => {
               // TODO: Assert the ID matches CURRENT_COSIGN
               // TODO: Verify the shares
-
-              let block_number = current_cosign.as_ref().unwrap().block_number;
-              let block = current_cosign.as_ref().unwrap().block;
 
               let substrate_key = substrate_key.lock().await.clone().unwrap();
 
@@ -325,14 +330,15 @@ impl Processor {
               );
               let signature = schnorrkel::keys::Keypair::from_bytes(&schnorrkel_key_pair)
                 .unwrap()
-                .sign_simple(b"substrate", &cosign_block_msg(block_number, block))
+                .sign_simple(COSIGN_CONTEXT, &current_cosign.as_ref().unwrap().signature_message())
                 .to_bytes();
 
               send_message(
                 messages::coordinator::ProcessorMessage::CosignedBlock {
-                  block_number,
-                  block,
-                  signature: signature.to_vec(),
+                  cosign: serai_cosign_types::SignedCosign {
+                    cosign: current_cosign.as_ref().unwrap().clone(),
+                    signature,
+                  },
                 }
                 .into(),
               )
@@ -350,7 +356,7 @@ impl Processor {
     res
   }
 
-  pub fn network(&self) -> NetworkId {
+  pub fn network(&self) -> ExternalNetworkId {
     self.network
   }
 
@@ -358,8 +364,8 @@ impl Processor {
     self.evrf_public_keys.clone()
   }
 
-  pub async fn serai(&self) -> Serai {
-    Serai::new(self.serai_rpc.clone()).await.unwrap()
+  pub fn serai(&self) -> Serai {
+    Serai::new(self.serai_rpc.clone()).unwrap()
   }
 
   /// Send a message to the coordinator as a processor.
@@ -376,7 +382,8 @@ impl Processor {
         },
         borsh::to_vec(&msg).unwrap(),
       )
-      .await;
+      .await
+      .unwrap();
   }
 
   /// Receive a message from the coordinator as a processor.

@@ -1,19 +1,18 @@
-use std::time::{Duration, SystemTime};
+use core::time::Duration;
+use std::time::SystemTime;
 
 use zeroize::Zeroizing;
 use rand_core::OsRng;
 
-use ciphersuite::{
-  group::{ff::Field, GroupEncoding},
-  WrappedGroup,
-};
-use ciphersuite_kp256::Secq256k1;
+use ciphersuite::{group::ff::Field as _, WrappedGroup};
+
+use ciphersuite_kp256::Secp256k1;
 use dalek_ff_group::Ristretto;
 use dkg::Participant;
 
-use serai_client::{
-  validator_sets::primitives::{ExternalValidatorSet, KeyPair, Session},
-  Public,
+use serai_abi::primitives::{
+  validator_sets::{ExternalValidatorSet, Session},
+  crypto::{KeyPair, Public, ExternalKey},
 };
 use messages::CoordinatorMessage;
 
@@ -32,8 +31,19 @@ pub async fn key_gen<C: WrappedGroup>(
   // ordering algorithm on-chain which won't match our ordering
   let mut evrf_public_keys_as_on_chain = None;
   for processor in processors.iter_mut() {
+    // skip substrate block msgs
+    let msg = loop {
+      let msg = processor.recv_message().await;
+      if !matches!(
+        msg,
+        CoordinatorMessage::Substrate(messages::substrate::CoordinatorMessage::Block { .. })
+      ) {
+        break msg;
+      }
+    };
+
     // Receive GenerateKey
-    let msg = processor.recv_message().await;
+    #[expect(clippy::wildcard_enum_match_arm)]
     match &msg {
       CoordinatorMessage::KeyGen(messages::key_gen::CoordinatorMessage::GenerateKey {
         evrf_public_keys,
@@ -99,8 +109,8 @@ pub async fn key_gen<C: WrappedGroup>(
   let network_priv_key = Zeroizing::new(C::F::random(&mut OsRng));
   let network_key = (C::generator() * *network_priv_key).to_bytes().as_ref().to_vec();
 
-  let serai = processors[0].serai().await;
-  let mut last_serai_block = serai.latest_finalized_block().await.unwrap().number();
+  let serai = processors[0].serai();
+  let mut last_serai_block = serai.latest_finalized_block_number().await.unwrap();
 
   for processor in processors.iter_mut() {
     processor
@@ -122,18 +132,19 @@ pub async fn key_gen<C: WrappedGroup>(
   // We need to wait for a finalized Substrate block as well, so this waites for up to 20 blocks
   'outer: for _ in 0 .. 20 {
     tokio::time::sleep(Duration::from_secs(6)).await;
-    if std::env::var("GITHUB_CI") == Ok("true".to_owned()) {
+    if github_ci() {
       tokio::time::sleep(Duration::from_secs(6)).await;
     }
 
-    while last_serai_block <= serai.latest_finalized_block().await.unwrap().number() {
-      if !serai
-        .as_of(serai.finalized_block_by_number(last_serai_block).await.unwrap().unwrap().hash())
-        .validator_sets()
-        .key_gen_events()
+    while last_serai_block <= serai.latest_finalized_block_number().await.unwrap() {
+      if serai
+        .events(serai.block_by_number(last_serai_block).await.unwrap().unwrap().header.hash())
         .await
         .unwrap()
-        .is_empty()
+        .validator_sets()
+        .set_keys_events()
+        .next()
+        .is_some()
       {
         break 'outer;
       }
@@ -144,28 +155,26 @@ pub async fn key_gen<C: WrappedGroup>(
   for processor in &mut *processors {
     let msg = processor.recv_message().await;
     if message.is_none() {
+      #[expect(clippy::wildcard_enum_match_arm)]
       match msg {
-        CoordinatorMessage::Substrate(
-          messages::substrate::CoordinatorMessage::ConfirmKeyPair {
-            context,
-            session,
-            ref key_pair,
-          },
-        ) => {
+        CoordinatorMessage::Substrate(messages::substrate::CoordinatorMessage::SetKeys {
+          serai_time,
+          session,
+          ref key_pair,
+        }) => {
           assert!(
             SystemTime::now()
               .duration_since(SystemTime::UNIX_EPOCH)
               .unwrap()
               .as_secs()
-              .abs_diff(context.serai_time) <
+              .abs_diff(serai_time) <
               (60 * 60 * 3) // 3 hours, which should exceed the length of any test we run
           );
-          assert_eq!(context.network_latest_finalized_block.0, [0; 32]);
           assert_eq!(set.session, session);
-          assert_eq!(key_pair.0 .0, substrate_key);
-          assert_eq!(&key_pair.1, &network_key);
+          assert_eq!(key_pair.0.0, substrate_key);
+          assert_eq!(key_pair.1.as_ref(), network_key.as_slice());
         }
-        _ => panic!("coordinator didn't respond with ConfirmKeyPair. msg: {msg:?}"),
+        _ => panic!("coordinator didn't respond with SetKeys. msg: {msg:?}"),
       }
       message = Some(msg);
     } else {
@@ -173,14 +182,8 @@ pub async fn key_gen<C: WrappedGroup>(
     }
   }
   assert_eq!(
-    serai
-      .as_of(serai.finalized_block_by_number(last_serai_block).await.unwrap().unwrap().hash())
-      .validator_sets()
-      .keys(set)
-      .await
-      .unwrap()
-      .unwrap(),
-    KeyPair(substrate_key.into(), network_key.try_into().unwrap())
+    serai.state().await.unwrap().keys(set).await.unwrap().unwrap(),
+    KeyPair(Public(substrate_key), ExternalKey(network_key.try_into().unwrap()))
   );
 
   for processor in &mut *processors {
@@ -196,15 +199,12 @@ pub async fn key_gen<C: WrappedGroup>(
 
 #[tokio::test]
 async fn key_gen_test() {
-  new_test(
-    async move |mut processors: Vec<Processor>| {
-      // pop the last participant since genesis keygen has only 4 participants
-      processors.pop().unwrap();
-      assert_eq!(processors.len(), COORDINATORS);
+  new_test(async move |mut processors: Vec<Processor>| {
+    // pop the last participant since genesis keygen has only 4 participants
+    processors.pop().unwrap();
+    assert_eq!(processors.len(), COORDINATORS);
 
-      key_gen::<Secp256k1>(&mut processors, Session(0)).await;
-    },
-    false,
-  )
+    key_gen::<Secp256k1>(&mut processors, Session(0)).await;
+  })
   .await;
 }

@@ -30,6 +30,9 @@ ENV ASAN_OPTIONS=detect_stack_use_after_return=0
 COPY --from=builder --chown=serai /serai/bin/serai-node /bin/
 COPY --from=builder --chown=serai /serai/AGPL-3.0 .
 
+# listen for environment variables from secret store
+EXPOSE 59119
+
 # Run the Serai node
 EXPOSE 30333 9944
 

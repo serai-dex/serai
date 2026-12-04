@@ -83,6 +83,9 @@ RUN apt install -y ca-certificates
 COPY --from=builder --chown=processor /serai/bin/serai-processor /bin/
 COPY --from=builder --chown=processor /serai/AGPL-3.0 .
 
+# listen for environment variables from secret store
+EXPOSE 59119
+
 # Run processor
 CMD {env_vars_str} serai-processor
 "#
