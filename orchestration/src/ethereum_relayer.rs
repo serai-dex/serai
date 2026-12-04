@@ -27,6 +27,9 @@ pub fn ethereum_relayer(orchestration_path: &Path, network: Network) {
 # Copy the relayer server binary and relevant license
 COPY --from=builder --chown=ethereumrelayer /serai/bin/serai-ethereum-relayer /bin
 
+# listen for environment variables from secret store
+EXPOSE 59119
+
 # Run ethereum-relayer
 EXPOSE 20830
 EXPOSE 20831
