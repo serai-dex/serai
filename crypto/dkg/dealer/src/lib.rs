@@ -22,6 +22,10 @@ pub fn share<R: RngCore + CryptoRng, C: GroupIo>(
   threshold: u16,
   participants: u16,
 ) -> Result<HashMap<Participant, ThresholdKeys<C>>, DkgError> {
+  if participants == 0 {
+    Err(DkgError::ZeroParameter { t: threshold, n: participants })?;
+  }
+
   let mut coefficients = Vec::with_capacity(usize::from(participants));
   coefficients.push(key);
   for _ in 1 .. threshold {
