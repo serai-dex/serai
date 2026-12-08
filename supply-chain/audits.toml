@@ -2832,6 +2832,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "43.0.0 -> 43.0.1"
 
+[[audits.ring]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+version = "0.17.99"
+
 [[audits.rlp]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -2865,6 +2870,11 @@ The replacement is zero-dependency and avoids a potential issue in the upstream
 `rustc-hex`, where non-hex characters were directly present in the `Display`
 implementation for `FromHexError`.
 """
+
+[[audits.rustls]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.23.47 -> 0.23.48"
 
 [[audits.rustls-native-certs]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -2901,6 +2911,11 @@ delta = "1.15.0 -> 1.15.1"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.15.1 -> 1.16.0"
+
+[[audits.rustls-platform-verifier-android]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+version = "0.2.0"
 
 [[audits.rustls-webpki]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -3329,6 +3344,11 @@ delta = "0.2.128 -> 0.2.129"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.2.129 -> 0.2.130"
+
+[[audits.webpki-root-certs]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+version = "1.0.12"
 
 [[audits.webpki-roots]]
 who = "Luke Parker <lukeparker5132@gmail.com>"

@@ -261,6 +261,9 @@ curve25519-dalek-5 = { package = "curve25519-dalek", git = "https://github.com/k
 k256 = { git = "https://github.com/kayabaNerve/elliptic-curves", rev = "8293be3f9855eea0936523a9b100f1f69261ea4b" }
 p256 = { git = "https://github.com/kayabaNerve/elliptic-curves", rev = "8293be3f9855eea0936523a9b100f1f69261ea4b" }
 
+# Only `snow` uses `ring`, and it only uses a few symmetric algorithms
+ring = { path = "patches/ring" }
+
 [workspace.lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)'] }
 # https://doc.rust-lang.org/rustc/lints/listing/allowed-by-default.html

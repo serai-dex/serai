@@ -866,7 +866,7 @@ dependencies = [
  "polling",
  "rustix",
  "slab",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -956,6 +956,29 @@ name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
+
+[[package]]
+name = "aws-lc-rs"
+version = "1.19.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "048006790404103c488e6c5616b3e7e702a71292aadda08e8f7698a9e0d2eb53"
+dependencies = [
+ "aws-lc-sys",
+ "zeroize",
+]
+
+[[package]]
+name = "aws-lc-sys"
+version = "0.47.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8bfbe32ac36b3c428696ce315464181bc4029d689fd58e3f2a4e58c252242f52"
+dependencies = [
+ "cc",
+ "cmake",
+ "dunce",
+ "fs_extra",
+ "pkg-config",
+]
 
 [[package]]
 name = "base-x"
@@ -1456,6 +1479,15 @@ name = "clap_lex"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
+
+[[package]]
+name = "cmake"
+version = "0.1.58"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
+dependencies = [
+ "cc",
+]
 
 [[package]]
 name = "cmov"
@@ -2157,7 +2189,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -2449,7 +2481,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -2616,7 +2648,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 [[package]]
 name = "fork-tree"
 version = "12.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
 ]
@@ -2643,7 +2675,7 @@ dependencies = [
 [[package]]
 name = "frame-benchmarking"
 version = "51.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "frame-support",
  "frame-support-procedural",
@@ -2665,7 +2697,7 @@ dependencies = [
 [[package]]
 name = "frame-executive"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -2681,7 +2713,7 @@ dependencies = [
 [[package]]
 name = "frame-support"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "array-bytes",
  "derive-where",
@@ -2711,7 +2743,7 @@ dependencies = [
 [[package]]
 name = "frame-support-procedural"
 version = "42.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "Inflector",
  "derive-syn-parse",
@@ -2728,7 +2760,7 @@ dependencies = [
 [[package]]
 name = "frame-support-procedural-tools"
 version = "10.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "frame-support-procedural-tools-derive",
  "proc-macro-crate",
@@ -2740,7 +2772,7 @@ dependencies = [
 [[package]]
 name = "frame-support-procedural-tools-derive"
 version = "11.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2750,7 +2782,7 @@ dependencies = [
 [[package]]
 name = "frame-system"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "cfg-if",
  "frame-support",
@@ -2767,7 +2799,7 @@ dependencies = [
 [[package]]
 name = "frame-try-runtime"
 version = "0.56.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "frame-support",
  "parity-scale-codec",
@@ -2793,6 +2825,12 @@ dependencies = [
 [[package]]
 name = "fs2"
 version = "0.4.99"
+
+[[package]]
+name = "fs_extra"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 
 [[package]]
 name = "funty"
@@ -3365,7 +3403,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "rustls",
- "rustls-native-certs",
+ "rustls-platform-verifier",
  "tokio",
  "tokio-rustls",
  "tower-service",
@@ -3452,7 +3490,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c0a05c691e1fae256cf7013d99dad472dc52d5543322761f83ec8d47eab40d2b"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -4458,7 +4496,7 @@ checksum = "20521a903f02b0a573cd6840e9d0a5a0cc043d361fe924092cd70f8556cc9c4a"
 dependencies = [
  "libc",
  "wasi",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -4956,7 +4994,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -5081,7 +5119,7 @@ dependencies = [
 [[package]]
 name = "pallet-authorship"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -5093,7 +5131,7 @@ dependencies = [
 [[package]]
 name = "pallet-babe"
 version = "51.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -5114,7 +5152,7 @@ dependencies = [
 [[package]]
 name = "pallet-grandpa"
 version = "51.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -5134,7 +5172,7 @@ dependencies = [
 [[package]]
 name = "pallet-session"
 version = "51.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "frame-support",
  "frame-system",
@@ -5145,7 +5183,7 @@ dependencies = [
 [[package]]
 name = "pallet-timestamp"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "frame-benchmarking",
  "frame-support",
@@ -5319,7 +5357,7 @@ dependencies = [
  "hermit-abi",
  "pin-project-lite",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -6063,16 +6101,12 @@ dependencies = [
 
 [[package]]
 name = "ring"
-version = "0.17.14"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7"
+version = "0.17.99"
 dependencies = [
- "cc",
- "cfg-if",
- "getrandom 0.2.99",
- "libc",
- "untrusted",
- "windows-sys 0.52.0",
+ "aes-gcm",
+ "chacha20poly1305",
+ "getrandom 0.4.4",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -6206,18 +6240,17 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
 name = "rustls"
-version = "0.23.47"
+version = "0.23.48"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ac0e747c10d93d873fd4c50b26ef47ad92d1bfb48f6922003bb514070f6e88c"
+checksum = "86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8"
 dependencies = [
- "log",
+ "aws-lc-rs",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -6246,11 +6279,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustls-platform-verifier"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1167586491e2b18b8bfbb293e8180ec17c201c4f076d7cb3070ca964e7598f98"
+dependencies = [
+ "core-foundation 0.10.1",
+ "core-foundation-sys",
+ "jni",
+ "log",
+ "once_cell",
+ "rustls",
+ "rustls-native-certs",
+ "rustls-platform-verifier-android",
+ "rustls-webpki",
+ "security-framework",
+ "security-framework-sys",
+ "webpki-root-certs",
+ "windows-sys",
+]
+
+[[package]]
+name = "rustls-platform-verifier-android"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eec689c0bc40ff2458a5977b6619cb718087084a18e02a131c599b62d05e1a5f"
+
+[[package]]
 name = "rustls-webpki"
 version = "0.103.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5"
 dependencies = [
+ "aws-lc-rs",
  "ring",
  "rustls-pki-types",
  "untrusted",
@@ -6283,7 +6344,7 @@ dependencies = [
 [[package]]
 name = "sc-allocator"
 version = "40.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "log",
  "sp-core",
@@ -6294,7 +6355,7 @@ dependencies = [
 [[package]]
 name = "sc-authority-discovery"
 version = "0.63.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-trait",
  "futures",
@@ -6324,7 +6385,7 @@ dependencies = [
 [[package]]
 name = "sc-basic-authorship"
 version = "0.59.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "futures",
  "log",
@@ -6345,7 +6406,7 @@ dependencies = [
 [[package]]
 name = "sc-block-builder"
 version = "0.53.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "sp-api",
@@ -6360,7 +6421,7 @@ dependencies = [
 [[package]]
 name = "sc-chain-spec"
 version = "55.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "sc-client-api",
@@ -6380,7 +6441,7 @@ dependencies = [
 [[package]]
 name = "sc-client-api"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "fnv",
  "futures",
@@ -6406,7 +6467,7 @@ dependencies = [
 [[package]]
 name = "sc-client-db"
 version = "0.57.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "hash-db",
  "kvdb",
@@ -6433,7 +6494,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus"
 version = "0.61.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-trait",
  "futures",
@@ -6455,7 +6516,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-babe"
 version = "0.62.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-trait",
  "fork-tree",
@@ -6492,7 +6553,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-epochs"
 version = "0.61.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "fork-tree",
  "parity-scale-codec",
@@ -6505,7 +6566,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-grandpa"
 version = "0.47.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "ahash",
  "array-bytes",
@@ -6549,7 +6610,7 @@ dependencies = [
 [[package]]
 name = "sc-consensus-slots"
 version = "0.61.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-trait",
  "futures",
@@ -6572,7 +6633,7 @@ dependencies = [
 [[package]]
 name = "sc-executor"
 version = "0.52.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "parking_lot",
@@ -6591,7 +6652,7 @@ dependencies = [
 [[package]]
 name = "sc-executor-common"
 version = "0.48.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "sc-allocator",
  "sp-wasm-interface",
@@ -6601,7 +6662,7 @@ dependencies = [
 [[package]]
 name = "sc-executor-wasmtime"
 version = "0.48.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "log",
  "parking_lot",
@@ -6616,7 +6677,7 @@ dependencies = [
 [[package]]
 name = "sc-informant"
 version = "0.61.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "console",
  "futures",
@@ -6632,7 +6693,7 @@ dependencies = [
 [[package]]
 name = "sc-keystore"
 version = "44.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "array-bytes",
  "parking_lot",
@@ -6646,7 +6707,7 @@ dependencies = [
 [[package]]
 name = "sc-network"
 version = "0.62.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "array-bytes",
  "async-channel",
@@ -6667,7 +6728,6 @@ dependencies = [
  "pin-project",
  "prometheus-client",
  "rand 0.8.8",
- "rustls",
  "sc-network-common",
  "sc-network-types",
  "sc-utils",
@@ -6690,7 +6750,7 @@ dependencies = [
 [[package]]
 name = "sc-network-common"
 version = "0.57.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "bitflags",
  "parity-scale-codec",
@@ -6700,7 +6760,7 @@ dependencies = [
 [[package]]
 name = "sc-network-gossip"
 version = "0.62.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "ahash",
  "futures",
@@ -6719,7 +6779,7 @@ dependencies = [
 [[package]]
 name = "sc-network-sync"
 version = "0.61.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "array-bytes",
  "async-channel",
@@ -6752,7 +6812,7 @@ dependencies = [
 [[package]]
 name = "sc-network-transactions"
 version = "0.61.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "array-bytes",
  "futures",
@@ -6771,7 +6831,7 @@ dependencies = [
 [[package]]
 name = "sc-network-types"
 version = "0.24.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "bs58",
  "bytes",
@@ -6794,7 +6854,7 @@ dependencies = [
 [[package]]
 name = "sc-proposer-metrics"
 version = "0.17.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "log",
  "substrate-prometheus-endpoint",
@@ -6803,7 +6863,7 @@ dependencies = [
 [[package]]
 name = "sc-rpc"
 version = "58.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "futures",
  "jsonrpsee",
@@ -6822,7 +6882,7 @@ dependencies = [
 [[package]]
 name = "sc-rpc-api"
 version = "0.62.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "jsonrpsee",
  "parity-scale-codec",
@@ -6834,7 +6894,7 @@ dependencies = [
 [[package]]
 name = "sc-rpc-server"
 version = "35.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "dyn-clone",
  "forwarded-header-value",
@@ -6861,7 +6921,7 @@ dependencies = [
 [[package]]
 name = "sc-service"
 version = "0.64.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-trait",
  "directories",
@@ -6920,7 +6980,7 @@ dependencies = [
 [[package]]
 name = "sc-state-db"
 version = "0.46.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "log",
  "parity-scale-codec",
@@ -6930,7 +6990,7 @@ dependencies = [
 [[package]]
 name = "sc-sysinfo"
 version = "52.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "derive_more 1.0.0",
  "futures",
@@ -6950,7 +7010,7 @@ dependencies = [
 [[package]]
 name = "sc-telemetry"
 version = "15.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "futures",
  "jiff",
@@ -6969,7 +7029,7 @@ dependencies = [
 [[package]]
 name = "sc-tracing"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "console",
  "jiff",
@@ -6996,7 +7056,7 @@ dependencies = [
 [[package]]
 name = "sc-tracing-proc-macro"
 version = "11.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -7007,7 +7067,7 @@ dependencies = [
 [[package]]
 name = "sc-transaction-pool"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-trait",
  "futures",
@@ -7038,7 +7098,7 @@ dependencies = [
 [[package]]
 name = "sc-transaction-pool-api"
 version = "49.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-trait",
  "futures",
@@ -7056,7 +7116,7 @@ dependencies = [
 [[package]]
 name = "sc-utils"
 version = "14.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-channel",
  "futures",
@@ -7098,7 +7158,7 @@ version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9cb23c424d8ee841bb4d813677ca237e2a610067d594fec130f87d6093495ab5"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -8702,7 +8762,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -8724,7 +8784,7 @@ dependencies = [
 [[package]]
 name = "sp-api"
 version = "45.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "hash-db",
  "log",
@@ -8743,7 +8803,7 @@ dependencies = [
 [[package]]
 name = "sp-api-proc-macro"
 version = "29.0.1"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "Inflector",
  "blake2 0.11.0",
@@ -8756,7 +8816,7 @@ dependencies = [
 [[package]]
 name = "sp-application-crypto"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "serde",
@@ -8767,7 +8827,7 @@ dependencies = [
 [[package]]
 name = "sp-arithmetic"
 version = "23.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "num-traits",
  "parity-scale-codec",
@@ -8778,7 +8838,7 @@ dependencies = [
 [[package]]
 name = "sp-authority-discovery"
 version = "45.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "sp-api",
@@ -8788,7 +8848,7 @@ dependencies = [
 [[package]]
 name = "sp-block-builder"
 version = "45.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "sp-api",
@@ -8799,7 +8859,7 @@ dependencies = [
 [[package]]
 name = "sp-blockchain"
 version = "48.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "futures",
  "parity-scale-codec",
@@ -8818,7 +8878,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus"
 version = "0.51.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-trait",
  "futures",
@@ -8834,7 +8894,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-babe"
 version = "0.51.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-trait",
  "parity-scale-codec",
@@ -8851,7 +8911,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-grandpa"
 version = "32.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "finality-grandpa",
  "log",
@@ -8867,7 +8927,7 @@ dependencies = [
 [[package]]
 name = "sp-consensus-slots"
 version = "0.51.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "serde",
@@ -8877,7 +8937,7 @@ dependencies = [
 [[package]]
 name = "sp-core"
 version = "44.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "array-bytes",
  "bip39",
@@ -8914,7 +8974,7 @@ dependencies = [
 [[package]]
 name = "sp-crypto-hashing"
 version = "0.1.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "blake2 0.11.0",
  "byteorder",
@@ -8928,7 +8988,7 @@ dependencies = [
 [[package]]
 name = "sp-crypto-hashing-proc-macro"
 version = "0.1.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "quote",
  "sp-crypto-hashing",
@@ -8938,7 +8998,7 @@ dependencies = [
 [[package]]
 name = "sp-database"
 version = "10.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "kvdb",
  "kvdb-rocksdb",
@@ -8948,7 +9008,7 @@ dependencies = [
 [[package]]
 name = "sp-externalities"
 version = "0.35.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "environmental",
  "parity-scale-codec",
@@ -8958,7 +9018,7 @@ dependencies = [
 [[package]]
 name = "sp-inherents"
 version = "45.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-trait",
  "impl-trait-for-tuples",
@@ -8970,7 +9030,7 @@ dependencies = [
 [[package]]
 name = "sp-io"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "bytes",
  "log",
@@ -8991,7 +9051,7 @@ dependencies = [
 [[package]]
 name = "sp-keyring"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "sp-core",
  "sp-runtime",
@@ -9001,7 +9061,7 @@ dependencies = [
 [[package]]
 name = "sp-keystore"
 version = "0.50.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "parking_lot",
@@ -9012,7 +9072,7 @@ dependencies = [
 [[package]]
 name = "sp-rpc"
 version = "42.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "rustc-hash",
  "serde",
@@ -9021,7 +9081,7 @@ dependencies = [
 [[package]]
 name = "sp-runtime"
 version = "50.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "bytes",
  "either",
@@ -9045,7 +9105,7 @@ dependencies = [
 [[package]]
 name = "sp-runtime-interface"
 version = "38.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "bytes",
  "parity-scale-codec",
@@ -9058,7 +9118,7 @@ dependencies = [
 [[package]]
 name = "sp-runtime-interface-proc-macro"
 version = "17.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "Inflector",
  "proc-macro-crate",
@@ -9070,7 +9130,7 @@ dependencies = [
 [[package]]
 name = "sp-session"
 version = "47.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "sp-api",
@@ -9082,7 +9142,7 @@ dependencies = [
 [[package]]
 name = "sp-staking"
 version = "47.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "sp-core",
@@ -9092,7 +9152,7 @@ dependencies = [
 [[package]]
 name = "sp-state-machine"
 version = "0.55.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "hash-db",
  "log",
@@ -9111,7 +9171,7 @@ dependencies = [
 [[package]]
 name = "sp-storage"
 version = "19.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "impl-serde",
  "parity-scale-codec",
@@ -9122,7 +9182,7 @@ dependencies = [
 [[package]]
 name = "sp-timestamp"
 version = "45.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "async-trait",
  "parity-scale-codec",
@@ -9133,7 +9193,7 @@ dependencies = [
 [[package]]
 name = "sp-tracing"
 version = "16.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "regex",
@@ -9145,7 +9205,7 @@ dependencies = [
 [[package]]
 name = "sp-transaction-pool"
 version = "45.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "sp-api",
  "sp-runtime",
@@ -9154,7 +9214,7 @@ dependencies = [
 [[package]]
 name = "sp-trie"
 version = "48.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "ahash",
  "foldhash 0.2.0",
@@ -9177,7 +9237,7 @@ dependencies = [
 [[package]]
 name = "sp-version"
 version = "48.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "impl-serde",
  "parity-scale-codec",
@@ -9191,7 +9251,7 @@ dependencies = [
 [[package]]
 name = "sp-version-proc-macro"
 version = "13.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "parity-scale-codec",
  "proc-macro-warning",
@@ -9203,7 +9263,7 @@ dependencies = [
 [[package]]
 name = "sp-wasm-interface"
 version = "20.0.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "impl-trait-for-tuples",
  "log",
@@ -9214,7 +9274,7 @@ dependencies = [
 [[package]]
 name = "sp-weights"
 version = "37.1.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "bounded-collections",
  "parity-scale-codec",
@@ -9346,7 +9406,7 @@ dependencies = [
 [[package]]
 name = "substrate-prometheus-endpoint"
 version = "0.17.0"
-source = "git+https://github.com/serai-dex/patch-polkadot-sdk#56058e5f2b6ef72dc9de051489bdb3c7372894a9"
+source = "git+https://github.com/serai-dex/patch-polkadot-sdk#82346223d96c97576ef6ead496044dcbe2d4d313"
 dependencies = [
  "hyper",
  "log",
@@ -9454,7 +9514,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -9573,7 +9633,7 @@ dependencies = [
  "signal-hook-registry",
  "socket2",
  "tokio-macros",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -10122,7 +10182,7 @@ dependencies = [
  "wasmtime-internal-jit-icache-coherence",
  "wasmtime-internal-unwinder",
  "wasmtime-internal-versioned-export-macros",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -10209,7 +10269,7 @@ dependencies = [
  "rustix",
  "wasmtime-environ",
  "wasmtime-internal-versioned-export-macros",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -10230,7 +10290,7 @@ checksum = "25b5537454e038b22b38404f9efacb376fa65957064e5b39dff6b044ed46e007"
 dependencies = [
  "libc",
  "wasmtime-internal-core",
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -10291,6 +10351,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "webpki-root-certs"
+version = "1.0.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "293198dcebfb821155b5092ab94b5a82ff180eddd7241df3bd6e66a4ffd1a585"
+dependencies = [
+ "rustls-pki-types",
+]
+
+[[package]]
 name = "webpki-roots"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10321,7 +10390,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys",
 ]
 
 [[package]]
@@ -10433,36 +10502,11 @@ dependencies = [
 
 [[package]]
 name = "windows-sys"
-version = "0.52.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
-dependencies = [
- "windows-targets",
-]
-
-[[package]]
-name = "windows-sys"
 version = "0.61.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
  "windows-link",
-]
-
-[[package]]
-name = "windows-targets"
-version = "0.52.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b724f72796e036ab90c1021d4780d4d3d648aca59e491e6b98e725b84e99973"
-dependencies = [
- "windows_aarch64_gnullvm",
- "windows_aarch64_msvc",
- "windows_i686_gnu",
- "windows_i686_gnullvm",
- "windows_i686_msvc",
- "windows_x86_64_gnu",
- "windows_x86_64_gnullvm",
- "windows_x86_64_msvc",
 ]
 
 [[package]]
@@ -10473,54 +10517,6 @@ checksum = "3949bd5b99cafdf1c7ca86b43ca564028dfe27d66958f2470940f73d86d75b37"
 dependencies = [
  "windows-link",
 ]
-
-[[package]]
-name = "windows_aarch64_gnullvm"
-version = "0.52.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32a4622180e7a0ec044bb555404c800bc9fd9ec262ec147edd5989ccd0c02cd3"
-
-[[package]]
-name = "windows_aarch64_msvc"
-version = "0.52.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09ec2a7bb152e2252b53fa7803150007879548bc709c039df7627cabbd05d469"
-
-[[package]]
-name = "windows_i686_gnu"
-version = "0.52.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e9b5ad5ab802e97eb8e295ac6720e509ee4c243f69d781394014ebfe8bbfa0b"
-
-[[package]]
-name = "windows_i686_gnullvm"
-version = "0.52.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0eee52d38c090b3caa76c563b86c3a4bd71ef1a819287c19d586d7334ae8ed66"
-
-[[package]]
-name = "windows_i686_msvc"
-version = "0.52.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "240948bc05c5e7c6dabba28bf89d89ffce3e303022809e73deaefe4f6ec56c66"
-
-[[package]]
-name = "windows_x86_64_gnu"
-version = "0.52.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "147a5c80aabfbf0c7d901cb5895d1de30ef2907eb21fbbab29ca94c5b08b1a78"
-
-[[package]]
-name = "windows_x86_64_gnullvm"
-version = "0.52.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24d5b23dc417412679681396f2b49f3de8c1473deb516bd34410872eff51ed0d"
-
-[[package]]
-name = "windows_x86_64_msvc"
-version = "0.52.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 
 [[package]]
 name = "winnow"

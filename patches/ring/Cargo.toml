@@ -1,0 +1,24 @@
+[package]
+name = "ring"
+version = "0.17.99"
+description = "Patch the subset in use to RustCrypto"
+license = "MIT"
+repository = "https://github.com/serai-dex/serai/tree/develop/patches/ring"
+edition = "2021"
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[workspace]
+
+[dependencies]
+getrandom = { version = "0.4", default-features = false, features = [] }
+sha2 = { version = "0.11", default-features = false, features = [] }
+aes-gcm = { version = "0.10", default-features = false, features = ["aes"] }
+chacha20poly1305 = { version = "0.10", default-features = false, features = [] }
+
+[features]
+alloc = ["sha2/alloc", "aes-gcm/alloc", "chacha20poly1305/alloc"]
+std = ["getrandom/std"]
+default = ["std"]

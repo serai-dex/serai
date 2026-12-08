@@ -78,7 +78,7 @@ impl<E: Executor<Pin<Box<dyn Send + Future<Output = ()>>>>> Client<E> {
     #[cfg(feature = "tls")]
     res.enforce_http(false);
     #[cfg(feature = "tls")]
-    let https = HttpsConnectorBuilder::new().with_native_roots();
+    let https = HttpsConnectorBuilder::new().try_with_platform_verifier();
     #[cfg(all(feature = "tls", not(feature = "webpki-roots")))]
     let https = https.map_err(|e| {
       Error::ConnectionError(
