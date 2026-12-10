@@ -2,7 +2,7 @@ use std::io;
 
 use blake2::Digest as _;
 use chacha20::{
-  cipher::{Unsigned as _, IvSizeUser, KeyIvInit as _, StreamCipher as _},
+  cipher::{typenum::Unsigned as _, IvSizeUser, KeyIvInit as _, StreamCipher as _},
   ChaCha20,
 };
 

@@ -1181,6 +1181,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.8.0 -> 1.8.1"
 
+[[audits.bounded-collections]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.3.2 -> 0.3.3"
+
 [[audits.byteorder]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -1507,6 +1512,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 version = "2.1.0"
 
+[[audits.env_logger]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.11.12 -> 0.11.13"
+
 [[audits.equivalent]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -1714,6 +1724,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.4.4 -> 1.4.5"
 
+[[audits.ghash]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.5.1 -> 0.6.0"
+
 [[audits.glob]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -1728,6 +1743,11 @@ version = "0.16.0"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.16.0 -> 0.17.0"
+
+[[audits.hashlink]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.12.2 -> 0.12.3"
 
 [[audits.hex-conservative]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -1786,6 +1806,12 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.4.14 -> 0.4.15"
 
+[[audits.hybrid-array]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.4.15 -> 0.4.16"
+notes = "I did not confirm the new numbers have correctly-defined bits."
+
 [[audits.hyper-named-pipe]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -1800,11 +1826,6 @@ delta = "0.27.7 -> 0.27.9"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.27.9 -> 0.27.10"
-
-[[audits.hyper-util]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "0.1.20 -> 0.1.21"
 
 [[audits.ident_case]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -1839,13 +1860,7 @@ notes = "For soundness, I have assumed the validity of `div_rem_1e16`"
 [[audits.jiff-static]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
-delta = "1.0.1 -> 1.0.3"
-notes = "Solely a version bump"
-
-[[audits.jiff-static]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "1.0.3 -> 1.1.0"
+delta = "1.0.1 -> 1.1.1"
 notes = "Solely a version bump"
 
 [[audits.jni]]
@@ -1898,16 +1913,6 @@ notes = "Solely a version bump"
 criteria = "audited"
 version = "0.13.2"
 notes = "https://www.nccgroup.com/research/public-report-entropyrust-cryptography-review reviewed 0.13.1, with the fixes (and some other, presumably unaudited commits) released with 0.13.2"
-
-[[audits.keccak]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "0.2.0 -> 0.2.1"
-
-[[audits.keccak]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "0.2.1 -> 0.2.2"
 
 [[audits.lazy_static]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -2372,6 +2377,11 @@ delta = "0.9.2 -> 0.9.4"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.9.4 -> 0.9.5"
+
+[[audits.rand]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.10.4 -> 0.10.5"
 
 [[audits.rapidhash]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -2871,11 +2881,6 @@ The replacement is zero-dependency and avoids a potential issue in the upstream
 implementation for `FromHexError`.
 """
 
-[[audits.rustls]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "0.23.47 -> 0.23.48"
-
 [[audits.rustls-native-certs]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -2991,15 +2996,25 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.0.228 -> 1.0.229"
 
+[[audits.serde]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.0.229 -> 1.0.230"
+
 [[audits.serde_core]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.0.228 -> 1.0.229"
 
-[[audits.serde_json]]
+[[audits.serde_core]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
-delta = "1.0.151 -> 1.0.154"
+delta = "1.0.229 -> 1.0.230"
+
+[[audits.serde_derive]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.0.229 -> 1.0.230"
 
 [[audits.serde_repr]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -3061,11 +3076,6 @@ delta = "1.16.4 -> 1.16.6"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.1.1 -> 1.1.2"
-
-[[audits.socket2]]
-who = "Luke Parker <lukeparker5132@gmail.com>"
-criteria = "safe-to-deploy"
-delta = "0.6.4 -> 0.6.5"
 
 [[audits.spin]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -3312,6 +3322,11 @@ delta = "0.10.0 -> 0.10.1"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.10.1 -> 0.10.2"
+
+[[audits.universal-hash]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.5.1 -> 0.6.1"
 
 [[audits.url]]
 who = "Luke Parker <lukeparker5132@gmail.com>"

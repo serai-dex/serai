@@ -1,7 +1,7 @@
 #![no_std]
 
 pub mod aead {
-  use aes_gcm::{Error, KeyInit, AeadInPlace, Aes256Gcm};
+  use aes_gcm::{Error, KeyInit, AeadInOut, Aes256Gcm};
   use chacha20poly1305::ChaCha20Poly1305;
 
   #[allow(non_camel_case_types)]
@@ -55,11 +55,11 @@ pub mod aead {
       out: &mut [u8],
     ) -> Result<[u8; TAG_LEN], Error> {
       match &self.0 {
-        UnboundKey::Aes256Gcm(aes_256_gcm) => aes_256_gcm
-          .encrypt_in_place_detached((&nonce.0).into(), aad.0, out.into())
-          .map(Into::into),
+        UnboundKey::Aes256Gcm(aes_256_gcm) => {
+          aes_256_gcm.encrypt_inout_detached((&nonce.0).into(), aad.0, out.into()).map(Into::into)
+        }
         UnboundKey::ChaCha20Poly1305(chacha20poly1305) => chacha20poly1305
-          .encrypt_in_place_detached((&nonce.0).into(), aad.0, out.into())
+          .encrypt_inout_detached((&nonce.0).into(), aad.0, out.into())
           .map(Into::into),
       }
     }
@@ -75,15 +75,10 @@ pub mod aead {
 
       match &self.0 {
         UnboundKey::Aes256Gcm(aes_256_gcm) => {
-          aes_256_gcm.decrypt_in_place_detached((&nonce.0).into(), aad.0, message.into(), tag)?;
+          aes_256_gcm.decrypt_inout_detached((&nonce.0).into(), aad.0, message.into(), tag)?;
         }
         UnboundKey::ChaCha20Poly1305(chacha20poly1305) => {
-          chacha20poly1305.decrypt_in_place_detached(
-            (&nonce.0).into(),
-            aad.0,
-            message.into(),
-            tag,
-          )?;
+          chacha20poly1305.decrypt_inout_detached((&nonce.0).into(), aad.0, message.into(), tag)?;
         }
       }
 

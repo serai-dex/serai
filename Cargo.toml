@@ -180,6 +180,164 @@ revm-precompile = { opt-level = 3 }
 revm-primitives = { opt-level = 3 }
 revm-state = { opt-level = 3 }
 
+# https://github.com/RustCrypto/crypto-bigint/pull/1411
+[profile.release.package."aead:0.5"]
+overflow-checks = false
+[profile.release.package."aead:0.6"]
+overflow-checks = false
+[profile.release.package."aes:0.9"]
+overflow-checks = false
+[profile.release.package."aes-gcm:0.11"]
+overflow-checks = false
+[profile.release.package."base16ct:0.2"]
+overflow-checks = false
+[profile.release.package."base16ct:1"]
+overflow-checks = false
+[profile.release.package."base64ct:1"]
+overflow-checks = false
+[profile.release.package."blake2:0.10"]
+overflow-checks = false
+[profile.release.package."blake2:0.11"]
+overflow-checks = false
+[profile.release.package."block-buffer:0.10"]
+overflow-checks = false
+[profile.release.package."block-buffer:0.12"]
+overflow-checks = false
+[profile.release.package."chacha20:0.10"]
+overflow-checks = false
+[profile.release.package."chacha20poly1305:0.11"]
+overflow-checks = false
+[profile.release.package."cipher:0.5"]
+overflow-checks = false
+[profile.release.package."cmov:0.5"]
+overflow-checks = false
+[profile.release.package."const-oid:0.9"]
+overflow-checks = false
+[profile.release.package."const-oid:0.10"]
+overflow-checks = false
+[profile.release.package."cpubits:0.1"]
+overflow-checks = false
+[profile.release.package."cpufeatures:0.3"]
+overflow-checks = false
+[profile.release.package."crypto-bigint:0.5"]
+overflow-checks = false
+[profile.release.package."crypto-bigint:0.7"]
+overflow-checks = false
+[profile.release.package."crypto-common:0.1"]
+overflow-checks = false
+[profile.release.package."crypto-common:0.2"]
+overflow-checks = false
+[profile.release.package."ctr:0.10"]
+overflow-checks = false
+[profile.release.package."ctutils:0.4"]
+overflow-checks = false
+[profile.release.package."curve25519-dalek:4"]
+overflow-checks = false
+[profile.release.package."curve25519-dalek:5"]
+overflow-checks = false
+[profile.release.package."der:0.7"]
+overflow-checks = false
+[profile.release.package."digest:0.10"]
+overflow-checks = false
+[profile.release.package."digest:0.11"]
+overflow-checks = false
+[profile.release.package."ecdsa:0.16"]
+overflow-checks = false
+[profile.release.package."ed25519:3"]
+overflow-checks = false
+[profile.release.package."ed25519-dalek:3"]
+overflow-checks = false
+[profile.release.package."elliptic-curve:0.13"]
+overflow-checks = false
+[profile.release.package."ff:0.13"]
+overflow-checks = false
+[profile.release.package."fiat-crypto:0.2"]
+overflow-checks = false
+[profile.release.package."fiat-crypto:0.3"]
+overflow-checks = false
+[profile.release.package."ghash:0.6"]
+overflow-checks = false
+[profile.release.package."group:0.13"]
+overflow-checks = false
+[profile.release.package."hex-literal:1"]
+overflow-checks = false
+[profile.release.package."hkdf:0.12"]
+overflow-checks = false
+[profile.release.package."hkdf:0.13"]
+overflow-checks = false
+[profile.release.package."hmac:0.12"]
+overflow-checks = false
+[profile.release.package."hmac:0.13"]
+overflow-checks = false
+[profile.release.package."hybrid-array:0.4"]
+overflow-checks = false
+[profile.release.package."inout:0.2"]
+overflow-checks = false
+[profile.release.package."k256:0.13"]
+overflow-checks = false
+[profile.release.package."keccak:0.1"]
+overflow-checks = false
+[profile.release.package."keccak:0.2"]
+overflow-checks = false
+[profile.release.package."md-5:0.10"]
+overflow-checks = false
+[profile.release.package."p256:0.13"]
+overflow-checks = false
+[profile.release.package."pkcs8:0.10.2"]
+overflow-checks = false
+[profile.release.package."poly1305:0.9"]
+overflow-checks = false
+[profile.release.package."polyval:0.7"]
+overflow-checks = false
+[profile.release.package."prime-field:0.1"]
+overflow-checks = false
+[profile.release.package."primeorder:0.13"]
+overflow-checks = false
+[profile.release.package."rand_chacha:0.3"]
+overflow-checks = false
+[profile.release.package."rand_chacha:0.9"]
+overflow-checks = false
+[profile.release.package."rfc6979:0.4"]
+overflow-checks = false
+[profile.release.package."ripemd:0.2"]
+overflow-checks = false
+[profile.release.package."sec1:0.7"]
+overflow-checks = false
+[profile.release.package."serdect:0.2"]
+overflow-checks = false
+[profile.release.package."sha1:0.10"]
+overflow-checks = false
+[profile.release.package."sha2:0.10"]
+overflow-checks = false
+[profile.release.package."sha2:0.11"]
+overflow-checks = false
+[profile.release.package."sha3:0.10"]
+overflow-checks = false
+[profile.release.package."sha3:0.11"]
+overflow-checks = false
+[profile.release.package."sha3:0.12"]
+overflow-checks = false
+[profile.release.package."shake:0.1"]
+overflow-checks = false
+[profile.release.package."signature:2"]
+overflow-checks = false
+[profile.release.package."signature:3"]
+overflow-checks = false
+[profile.release.package."spki:0.7"]
+overflow-checks = false
+[profile.release.package."sponge-cursor:0.1"]
+overflow-checks = false
+[profile.release.package."subtle:2"]
+overflow-checks = false
+[profile.release.package."universal-hash:0.6"]
+overflow-checks = false
+[profile.release.package."x25519-dalek:3"]
+overflow-checks = false
+[profile.release.package."zeroize:1"]
+overflow-checks = false
+[profile.release.package."zeroize_derive:1"]
+overflow-checks = false
+
 [patch.crates-io]
 # Point to empty crates for crates unused within in our tree
 libp2p-quic = { path = "patches/libp2p-quic" }
@@ -255,7 +413,7 @@ nonzero_ext = { path = "patches/nonzero_ext" }
 
 # Patch to remove the incorrect AVX-512 backend (RUSTSEC-2026-0620)
 curve25519-dalek-4 = { package = "curve25519-dalek", git = "https://github.com/kayabaNerve/curve25519-dalek", rev = "be0f4602c61182053d32743cd4161cd0ca4bb4f9" }
-curve25519-dalek-5 = { package = "curve25519-dalek", git = "https://github.com/kayabaNerve/curve25519-dalek", rev = "44abebc75bbbe3fd4cfba2b24bc4f01e3618711d" }
+curve25519-dalek-5 = { package = "curve25519-dalek", git = "https://github.com/kayabaNerve/curve25519-dalek", rev = "0f3257474a0dbcf91d162b7d8a0aeddea5c2e4bd" }
 
 # Patch to include `FromUniformBytes<64>` over `Scalar`
 k256 = { git = "https://github.com/kayabaNerve/elliptic-curves", rev = "8293be3f9855eea0936523a9b100f1f69261ea4b" }
