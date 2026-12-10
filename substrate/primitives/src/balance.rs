@@ -1,5 +1,4 @@
 use core::ops::{Add, Sub, Mul};
-use zeroize::Zeroize;
 
 use borsh::{BorshSerialize, BorshDeserialize};
 
@@ -14,7 +13,7 @@ pub type AmountRepr = u64;
 /// All arithmetic with this type is checked, forcing the caller to consider (under/over)flow.
 #[rustfmt::skip] // Prevent rustfmt from expanding the following `derive`s into a monstrosity
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-#[derive(Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(BorshSerialize, BorshDeserialize)]
 #[cfg_attr(feature = "scale", derive(scale::MaxEncodedLen))]
 pub struct Amount(pub AmountRepr);
 #[cfg(feature = "scale")]
@@ -49,7 +48,7 @@ impl Mul for Amount {
 }
 
 /// An [`ExternalCoin`] and an [`Amount`], forming a balance for an external coin.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 pub struct ExternalBalance {
   /// The coin this is a balance for.
   pub coin: ExternalCoin,
@@ -83,7 +82,7 @@ impl Mul<Amount> for ExternalBalance {
 }
 
 /// A [`Coin`] and an [`Amount`], forming a balance for a coin.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 pub struct Balance {
   /// The coin this is a balance for.
   pub coin: Coin,

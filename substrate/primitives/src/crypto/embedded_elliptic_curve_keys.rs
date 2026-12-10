@@ -2,7 +2,7 @@ use core::ops::Deref as _;
 
 use rand_core::{RngCore, CryptoRng};
 
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 use borsh::{io, BorshSerialize, BorshDeserialize};
 
 use ciphersuite::{
@@ -23,7 +23,7 @@ use crate::{
 };
 
 /// Identifier for an embedded elliptic curve.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 pub enum EmbeddedEllipticCurve {
   /// The Embedwards25519 curve, defined over (embedded into) Ed25519's/Ristretto's scalar field.
   Embedwards25519,
@@ -43,7 +43,7 @@ crate::borsh_as_scale!(EmbeddedEllipticCurve);
 /// elliptic curves validators for external networks use in their Distributed Key Generation
 /// protocols. The presence here is an artifact of the development timeline, where this struct
 /// SHOULD be renamed to `AuxiliaryKeys`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum EmbeddedEllipticCurveKeys {
   /// The key to use for the validator's identity.
   Serai(<<Ristretto as WrappedGroup>::G as GroupEncoding>::Repr),
@@ -133,7 +133,7 @@ impl scale::MaxEncodedLen for EmbeddedEllipticCurveKeys {
 ///
 /// The proofs of knowledge assert that the validator setting these keys, knows these keys, and
 /// that the keys themselves are valid and well-formed.
-#[derive(Clone, PartialEq, Eq, Debug, Zeroize)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum SignedEmbeddedEllipticCurveKeys {
   /// The signed key to use for the validator's identity.
   Serai(<<Ristretto as WrappedGroup>::G as GroupEncoding>::Repr, [u8; 64]),

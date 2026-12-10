@@ -1,5 +1,3 @@
-use zeroize::Zeroize;
-
 use borsh::{io, BorshSerialize, BorshDeserialize};
 
 use crate::{
@@ -11,7 +9,7 @@ use crate::{
 ///
 /// This type serializes to a subset of `NetworkId`.
 #[rustfmt::skip]
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Zeroize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 #[derive(BorshSerialize, BorshDeserialize)]
 #[borsh(use_discriminant = true)]
 pub enum ExternalNetworkId {
@@ -70,7 +68,7 @@ impl ExternalNetworkId {
 }
 
 /// The type used to identify networks.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Zeroize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum NetworkId {
   /// The Serai network.
   Serai,

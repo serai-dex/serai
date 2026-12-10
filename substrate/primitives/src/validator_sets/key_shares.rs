@@ -1,10 +1,9 @@
-use zeroize::Zeroize;
 use borsh::{BorshSerialize, BorshDeserialize};
 
 use crate::{address::SeraiAddress, balance::Amount};
 
 /// The representation for an amount of key shares.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 #[cfg_attr(feature = "scale", derive(scale::MaxEncodedLen))]
 pub struct KeyShares(u16);
 #[cfg(feature = "scale")]

@@ -10,7 +10,7 @@ use std_shims::{prelude::*, io, collections::HashMap};
 
 use rand_core::{RngCore, CryptoRng};
 
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
 use transcript::Transcript;
 
@@ -21,7 +21,7 @@ use crate::{curve::Curve, Participant};
 
 // Each nonce is actually a pair of random scalars, notated as d, e under the FROST paper
 // This is considered a single nonce as r = d + be
-#[derive(Clone, Zeroize)]
+#[derive(Clone)]
 pub(crate) struct Nonce<C: Curve>(pub(crate) [Zeroizing<C::F>; 2]);
 
 // Commitments to a specific generator for this binomial nonce

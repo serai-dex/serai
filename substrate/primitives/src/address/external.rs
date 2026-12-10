@@ -1,8 +1,6 @@
 use core::convert::AsRef;
 use alloc::vec::Vec;
 
-use zeroize::Zeroize;
-
 use borsh::{BorshSerialize, BorshDeserialize};
 
 use sp_core::{ConstU32, bounded::BoundedVec};
@@ -46,12 +44,6 @@ impl From<ExternalAddress> for Vec<u8> {
 impl AsRef<[u8]> for ExternalAddress {
   fn as_ref(&self) -> &[u8] {
     self.0.as_ref()
-  }
-}
-
-impl Zeroize for ExternalAddress {
-  fn zeroize(&mut self) {
-    self.0.as_mut().zeroize();
   }
 }
 

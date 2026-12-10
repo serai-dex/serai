@@ -1,8 +1,6 @@
 use core::{num::NonZero, time::Duration};
 use alloc::vec::Vec;
 
-use zeroize::Zeroize;
-
 use borsh::{BorshSerialize, BorshDeserialize};
 
 use sp_core::{ConstU32, bounded::BoundedVec};
@@ -20,7 +18,7 @@ fn downtime_per_slash_point(validators: NonZero<u16>) -> Duration {
 }
 
 /// A slash for a validator.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 pub enum Slash {
   /// The slash points accumulated by this validator.
   ///
@@ -158,14 +156,6 @@ impl TryFrom<Vec<Slash>> for SlashReport {
   type Error = FromVecError;
   fn try_from(slashes: Vec<Slash>) -> Result<SlashReport, FromVecError> {
     slashes.try_into().map(Self).map_err(|_| FromVecError::TooLong)
-  }
-}
-
-impl zeroize::Zeroize for SlashReport {
-  fn zeroize(&mut self) {
-    for slash in self.0.as_mut() {
-      slash.zeroize();
-    }
   }
 }
 

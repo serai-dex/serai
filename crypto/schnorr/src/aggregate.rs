@@ -1,7 +1,5 @@
 use std_shims::{prelude::*, io};
 
-use zeroize::Zeroize;
-
 use transcript::{Transcript as _, DigestTranscript};
 
 use ciphersuite::{
@@ -23,7 +21,7 @@ fn weight<C: WithPreferredHash>(digest: &mut DigestTranscript<C::H>) -> C::F {
 
 /// Aggregate Schnorr signature as defined in <https://eprint.iacr.org/2021/350>.
 #[expect(non_snake_case)]
-#[derive(Clone, PartialEq, Eq, Debug, Zeroize)]
+#[derive(Clone)]
 pub struct SchnorrAggregate<C: GroupIo + WithPreferredHash> {
   Rs: Vec<C::G>,
   s: C::F,
@@ -95,7 +93,7 @@ impl<C: GroupIo + WithPreferredHash> SchnorrAggregate<C> {
 }
 
 /// A signature aggregator capable of consuming signatures in order to produce an aggregate.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct SchnorrAggregator<C: GroupIo + WithPreferredHash> {
   digest: DigestTranscript<C::H>,
   sigs: Vec<SchnorrSignature<C>>,

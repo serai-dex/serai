@@ -1,4 +1,3 @@
-use zeroize::Zeroize;
 use borsh::{BorshSerialize, BorshDeserialize};
 
 use crate::network_id::ExternalNetworkId;
@@ -9,7 +8,7 @@ pub type ProtocolId = [u8; 32];
 pub type SignalId = [u8; 32];
 
 /// A signal.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 #[cfg_attr(feature = "scale", derive(scale::MaxEncodedLen))]
 pub enum Signal {
   /// A signal to retire the current protocol.

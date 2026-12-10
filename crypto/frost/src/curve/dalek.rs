@@ -1,5 +1,4 @@
 use subtle::CtOption;
-use zeroize::Zeroize;
 use ciphersuite::{
   digest::Digest as _, group::GroupEncoding, FromUniformBytes as _, WrappedGroup, WithPreferredHash,
 };
@@ -55,7 +54,7 @@ macro_rules! dalek_curve {
   FROST defined Ristretto as using SHA2-512, while Blake2b512 is considered "preferred" by
   `dalek-ff-group`. We define our own ciphersuite for it accordingly.
 */
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize)]
+#[derive(Clone)]
 pub struct Ristretto;
 impl WrappedGroup for Ristretto {
   type F = Scalar;

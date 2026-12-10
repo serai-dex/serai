@@ -9,7 +9,9 @@ extern crate alloc;
 extern crate std;
 
 use zeroize::Zeroize;
-use subtle::{ConstantTimeEq as _, ConditionallySelectable};
+#[cfg(feature = "alloc")]
+use subtle::ConstantTimeEq as _;
+use subtle::ConditionallySelectable;
 
 use ff::PrimeFieldBits;
 use group::Group;

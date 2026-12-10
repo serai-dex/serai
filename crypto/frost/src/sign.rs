@@ -4,7 +4,7 @@ use std_shims::{prelude::*, io, collections::HashMap};
 use rand_core::{RngCore, CryptoRng, SeedableRng as _};
 use rand_chacha::ChaCha20Rng;
 
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
 use transcript::Transcript as _;
 
@@ -47,10 +47,8 @@ impl<T: Writable> Writable for Vec<T> {
 }
 
 // Pairing of an Algorithm with a ThresholdKeys instance.
-#[derive(Zeroize)]
 struct Params<C: Curve, A: Algorithm<C>> {
   // Skips the algorithm due to being too large a bound to feasibly enforce on users
-  #[zeroize(skip)]
   algorithm: A,
   keys: ThresholdKeys<C>,
 }
@@ -100,7 +98,6 @@ impl<C: Curve, A: Addendum> Writable for Preprocess<C, A> {
 // Directly exposes the [u8; 32] member to void needing to route through std::io interfaces.
 // Still uses Zeroizing internally so when users grab it, they have a higher likelihood of
 // appreciating how to handle it and don't immediately start copying it just by grabbing it.
-#[derive(Zeroize)]
 pub struct CachedPreprocess(pub Zeroizing<[u8; 32]>);
 
 /// Trait for the initial state machine of a two-round signing protocol.
@@ -267,14 +264,12 @@ pub trait SignMachine<S>: Sized {
 }
 
 /// Next step of the state machine for the signing process.
-#[derive(Zeroize)]
 pub struct AlgorithmSignMachine<C: Curve, A: Algorithm<C>> {
   params: Params<C, A>,
   seed: CachedPreprocess,
 
   pub(crate) nonces: Vec<Nonce<C>>,
   // Skips the preprocess due to being too large a bound to feasibly enforce on users
-  #[zeroize(skip)]
   pub(crate) preprocess: Preprocess<C, A::Addendum>,
   pub(crate) blame_entropy: [u8; 32],
 }

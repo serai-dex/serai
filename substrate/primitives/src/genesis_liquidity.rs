@@ -1,12 +1,11 @@
 use alloc::vec::Vec;
 
-use zeroize::Zeroize;
 use borsh::{BorshSerialize, BorshDeserialize};
 
 use crate::balance::Amount;
 
 /// The value of non-Bitcoin externals coins present at genesis, relative to Bitcoin.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 pub struct GenesisValues {
   /// The value of Ether, relative to Bitcoin.
   pub ether: Amount,

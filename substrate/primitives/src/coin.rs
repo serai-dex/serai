@@ -1,5 +1,3 @@
-use zeroize::Zeroize;
-
 use borsh::{io, BorshSerialize, BorshDeserialize};
 
 use crate::network_id::{ExternalNetworkId, NetworkId};
@@ -9,7 +7,7 @@ use crate::network_id::{ExternalNetworkId, NetworkId};
 /// This type serializes to a subset of `Coin`.
 #[rustfmt::skip]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-#[derive(Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(BorshSerialize, BorshDeserialize)]
 #[borsh(use_discriminant = true)]
 pub enum ExternalCoin {
   /// Bitcoin, from the Bitcoin network.
@@ -41,7 +39,7 @@ impl ExternalCoin {
 }
 
 /// The type used to identify coins.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Zeroize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Coin {
   /// The Serai coin.
   Serai,

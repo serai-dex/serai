@@ -14,7 +14,7 @@ use std_shims::io;
 #[cfg(feature = "alloc")]
 use rand_core::{RngCore, CryptoRng};
 
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
 use ciphersuite::{
   group::{
@@ -44,7 +44,7 @@ mod tests;
 /// such signatures will not be verifiable with this library.
 ///
 /// This signature is not inherently validated and must be explicitly verified.
-#[derive(Clone, Copy, Debug, Zeroize)]
+#[derive(Clone, Copy)]
 #[expect(non_snake_case)]
 pub struct SchnorrSignature<C: GroupIo> {
   /// The nonce commitment.
@@ -52,6 +52,7 @@ pub struct SchnorrSignature<C: GroupIo> {
   /// The response to the challenge.
   pub s: C::F,
 }
+
 impl<C: GroupIo> PartialEq for SchnorrSignature<C> {
   fn eq(&self, other: &Self) -> bool {
     let Self { R, s } = *self;
@@ -130,7 +131,7 @@ impl<C: GroupIo> SchnorrSignature<C> {
   /// and any message. Failure to do so will let a malicious adversary to forge signatures for
   /// different keys/messages.
   #[cfg(feature = "alloc")]
-  pub fn batch_verify<R: RngCore + CryptoRng, I: Copy + Zeroize>(
+  pub fn batch_verify<R: RngCore + CryptoRng, I: Copy>(
     &self,
     rng: &mut R,
     batch: &mut BatchVerifier<I, C::G>,

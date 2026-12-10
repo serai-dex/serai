@@ -1,7 +1,5 @@
 use core::convert::AsRef;
 
-use zeroize::Zeroize;
-
 use borsh::{BorshSerialize, BorshDeserialize};
 
 use sp_core::sr25519::Public;
@@ -30,7 +28,7 @@ const HUMAN_READABLE_PART: bech32::Hrp = bech32::Hrp::parse_unchecked("sri");
 /// signatures, a commitment to the signing key for the account.
 #[rustfmt::skip]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-#[derive(Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(BorshSerialize, BorshDeserialize)]
 #[cfg_attr(
   feature = "scale",
   derive(scale::MaxEncodedLen, sp_core::serde::Serialize, sp_core::serde::Deserialize)

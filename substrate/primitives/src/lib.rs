@@ -8,7 +8,6 @@ extern crate alloc;
 #[cfg(any(feature = "std", test))]
 extern crate std;
 
-use zeroize::Zeroize;
 use ::borsh::{BorshSerialize, BorshDeserialize};
 
 /// Utilities to implement and bind Borsh into Substrate's expectations.
@@ -65,7 +64,7 @@ pub mod test_helpers;
 /// topological order.
 #[rustfmt::skip]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-#[derive(Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(BorshSerialize, BorshDeserialize)]
 pub struct BlockNumber(pub u64);
 impl From<u64> for BlockNumber {
   fn from(number: u64) -> BlockNumber {
@@ -80,7 +79,7 @@ impl From<u64> for BlockNumber {
   level so this is fine for our use-case. If we do ever see a 64-byte block hash, we can simply
   hash it into a 32-byte hash or truncate it.
 */
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, BorshSerialize, BorshDeserialize)]
 pub struct BlockHash(pub [u8; 32]);
 #[cfg(feature = "scale")]
 crate::borsh_as_scale!(BlockHash);

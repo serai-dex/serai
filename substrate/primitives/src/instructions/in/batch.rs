@@ -1,7 +1,5 @@
 use alloc::{vec, vec::Vec};
 
-use zeroize::Zeroize;
-
 use borsh::{io, BorshSerialize, BorshDeserialize};
 
 use crate::{
@@ -61,7 +59,7 @@ batch_struct!(
 );
 
 // The public `Batch` which wraps `BatchDeserialize`'s `BorshDeserialize`.
-batch_struct!(#[derive(Clone, PartialEq, Eq, Debug, Zeroize, BorshSerialize)] pub Batch);
+batch_struct!(#[derive(Clone, PartialEq, Eq, Debug, BorshSerialize)] pub Batch);
 
 impl BorshDeserialize for Batch {
   fn deserialize_reader<R: io::Read>(reader: &mut R) -> io::Result<Self> {
@@ -183,17 +181,6 @@ pub struct SignedBatch {
 }
 #[cfg(feature = "scale")]
 crate::borsh_as_scale!(SignedBatch);
-
-impl Zeroize for SignedBatch {
-  fn zeroize(&mut self) {
-    self.batch.zeroize();
-    match self.signature {
-      Signature::Ristretto(ref mut signature) => {
-        signature.0.as_mut().zeroize();
-      }
-    }
-  }
-}
 
 #[expect(clippy::as_conversions, clippy::cast_possible_truncation)]
 #[test]

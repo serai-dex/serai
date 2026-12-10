@@ -1,6 +1,5 @@
 use alloc::{vec, vec::Vec, string::String};
 
-use zeroize::Zeroize;
 use borsh::{BorshSerialize, BorshDeserialize};
 
 use ciphersuite::{group::GroupEncoding as _, GroupIo};
@@ -22,14 +21,14 @@ pub use slashes::*;
 /// The type used to identify a specific session of validators.
 #[rustfmt::skip]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-#[derive(Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(BorshSerialize, BorshDeserialize)]
 #[cfg_attr(feature = "scale", derive(scale::MaxEncodedLen))]
 pub struct Session(pub u32);
 #[cfg(feature = "scale")]
 crate::borsh_as_scale!(Session);
 
 /// The type used to identify a specific set of validators for an external network.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, BorshSerialize, BorshDeserialize)]
 #[cfg_attr(feature = "scale", derive(scale::MaxEncodedLen))]
 pub struct ExternalValidatorSet {
   /// The network this set of validators are for.
@@ -43,7 +42,7 @@ crate::borsh_as_scale!(ExternalValidatorSet);
 impl scale::EncodeLike<ValidatorSet> for ExternalValidatorSet {}
 
 /// The type used to identify a specific set of validators.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, BorshSerialize, BorshDeserialize)]
 #[cfg_attr(feature = "scale", derive(scale::MaxEncodedLen))]
 pub struct ValidatorSet {
   /// The network this set of validators are for.

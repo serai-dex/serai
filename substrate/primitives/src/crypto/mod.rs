@@ -1,5 +1,3 @@
-use zeroize::Zeroize;
-
 use borsh::{BorshSerialize, BorshDeserialize};
 
 mod external_key;
@@ -16,7 +14,7 @@ use sp_core::crypto::DeriveJunction;
 /// the idea this 32-byte blob will be used as a public key.
 ///
 /// This is approximate to [`sp_core::sr25519::Public`] but implements the APIs from `borsh`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 #[cfg_attr(feature = "scale", derive(scale::MaxEncodedLen))]
 pub struct Public(pub [u8; 32]);
 #[cfg(feature = "scale")]
@@ -44,7 +42,7 @@ impl scale::EncodeLike<Public> for sp_core::sr25519::Public {}
 /// solely associates the idea this 64-byte blob will be used as a signature.
 ///
 /// This is approximate to [`sp_core::sr25519::Signature`] but implements the APIs from `borsh`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 pub struct RistrettoSignature(pub [u8; 64]);
 #[cfg(feature = "scale")]
 crate::borsh_as_scale!(RistrettoSignature);
@@ -75,7 +73,7 @@ impl scale::EncodeLike<RistrettoSignature> for sp_core::sr25519::Signature {}
 ///
 /// This is variadic in order to support distinct signature algorithms in the future without
 /// having to break the wire format.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 pub enum Signature {
   /// A Ristretto (sr25519) signature.
   Ristretto(RistrettoSignature),
@@ -105,7 +103,7 @@ impl From<RistrettoSignature> for Signature {
 ///
 /// This is their Ristretto key, used for publishing data onto Serai, and their key on the external
 /// network.
-#[derive(Clone, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 #[cfg_attr(feature = "scale", derive(scale::MaxEncodedLen))]
 pub struct KeyPair(pub Public, pub ExternalKey);
 #[cfg(feature = "scale")]

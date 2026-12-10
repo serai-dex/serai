@@ -1,4 +1,3 @@
-use zeroize::Zeroize;
 use borsh::{BorshSerialize, BorshDeserialize};
 
 use crate::{
@@ -12,7 +11,7 @@ mod batch;
 pub use batch::*;
 
 /// An instruction on how to handle coins in.
-#[derive(Clone, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 pub enum InInstruction {
   /// Add the coins as genesis liquidity.
   GenesisLiquidity(SeraiAddress),
@@ -70,7 +69,7 @@ pub enum InInstruction {
 }
 
 /// An instruction on how to handle coins in with the address to return the coins to on error.
-#[derive(Clone, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 pub struct RefundableInInstruction {
   /// The instruction on how to handle coins in.
   pub instruction: InInstruction,
@@ -79,7 +78,7 @@ pub struct RefundableInInstruction {
 }
 
 /// An instruction on how to handle coins in with the balance to use for the coins in.
-#[derive(Clone, PartialEq, Eq, Debug, Zeroize, BorshSerialize, BorshDeserialize)]
+#[derive(Clone, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
 pub struct InInstructionWithBalance {
   /// The instruction on how to handle coins in.
   pub instruction: InInstruction,
