@@ -3,7 +3,11 @@
 This implements the
 [MuSig key generation protocol](https://eprint.iacr.org/2018/068) with the
 [`dkg`](https://docs.rs/dkg) crate's types. Note the multiset of keys is
-restricted to a set for practical reasons.
+restricted to a set for practical reasons, specifically so that if a
+participant would be present multiple times, they do not need to have multiple
+[`ThresholdKeys`] yielded. Note the access structure is identical between a
+multiset and its without-multiple-presences set (both requiring all listed
+participants).
 
 This crate was originally part of (in some form) the `dkg` crate, which was
 [audited by Cypher Stack in March 2023](
