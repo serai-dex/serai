@@ -9,24 +9,22 @@ use alloc::{vec::Vec, vec};
 
 use zeroize::Zeroizing;
 
-use ciphersuite::GroupIo;
+use ciphersuite::{
+  group::{
+    ff::{Field as _, PrimeField},
+    Group as _,
+  },
+  GroupIo,
+};
 
 pub use dkg::*;
 
-/// Errors encountered when recovering a secret-shared key`.
+/// Errors encountered when recovering a secret-shared key.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum RecoveryError {
   /// No keys were provided.
   #[error("no keys provided")]
   NoKeysProvided,
-  /// Not enough keys were provided.
-  #[error("not enough keys provided (threshold required {required}, provided {provided})")]
-  NotEnoughKeysProvided {
-    /// The amount of keys which were required.
-    required: u16,
-    /// The amount of keys which were provided.
-    provided: usize,
-  },
   /// The keys had inconsistent parameters.
   #[error("keys had inconsistent parameters")]
   InconsistentParameters,
@@ -38,245 +36,169 @@ pub enum RecoveryError {
   DkgError(DkgError),
 }
 
-/// Recover a shared secret from a collection of [`dkg::ThresholdKeys`].
-///
-/// This function assumes `keys` contains no entries for which
-/// `keys_i.params().i() == keys_j.params().i()`. It may spuriously error (with incorrect
-/// description) when such keys are passed to it.
+/// Verify these keys consistently describe a secret-sharing polynomial.
+fn verify_polynomial<C: GroupIo>(keys: &ThresholdKeys<C>) -> Result<(), RecoveryError> {
+  match keys.interpolation() {
+    Interpolation::Constant(scalars) => {
+      if multiexp::multiexp_vartime(
+        &scalars
+          .iter()
+          .zip(Participant::iter().take(usize::from(keys.params().n())))
+          .map(|(scalar, i)| (*scalar, keys.original_verification_share(i)))
+          .collect::<Vec<_>>(),
+      ) != keys.original_group_key()
+      {
+        Err(RecoveryError::Failure)?;
+      }
+    }
+
+    Interpolation::Lagrange => {
+      fn lagrange<F: PrimeField>(i: Participant, included: &[Participant]) -> F {
+        let i_f = F::from(u64::from(u16::from(i)));
+
+        let mut num = F::ONE;
+        let mut denom = F::ONE;
+        for l in included {
+          if i == *l {
+            continue;
+          }
+
+          let l_f = F::from(u64::from(u16::from(*l)));
+          num *= l_f;
+          denom *= l_f - i_f;
+        }
+
+        // Safe as this will only be 0 if we're part of the above loop
+        // (which we have an if case to avoid)
+        num * denom.invert().unwrap()
+      }
+
+      // Reconstruct each coefficient of the original secret-sharing polynomial
+      let coefficients = {
+        let included = || Participant::iter().take(usize::from(keys.params().t()));
+        let lagrange = {
+          let included = included().collect::<Vec<_>>();
+          included.iter().map(|i| lagrange::<C::F>(*i, &included)).collect::<Vec<_>>()
+        };
+
+        let mut evaluations =
+          included().map(|i| keys.original_verification_share(i)).collect::<Vec<_>>();
+        let mut coefficients = vec![C::G::identity(); usize::from(keys.params().t())];
+        for coefficient in &mut coefficients {
+          // Interpolate to the 0'th coefficient
+          for (i, evaluation) in Participant::iter().zip(&evaluations) {
+            *coefficient += (*evaluation) * lagrange[usize::from(u16::from(i)) - 1];
+          }
+          // Subtract out the 0'th coefficient and shift each evaluation down
+          for (i, evaluation) in Participant::iter().zip(&mut evaluations) {
+            *evaluation -= *coefficient;
+            *evaluation *= C::F::from(u64::from(u16::from(i))).invert().unwrap();
+          }
+        }
+        coefficients
+      };
+
+      if coefficients[0] != keys.original_group_key() {
+        Err(RecoveryError::Failure)?;
+      }
+
+      // Evaluate the polynomial in exponent and verify the verification shares are consistent
+      for i in Participant::iter().take(usize::from(keys.params().n())) {
+        let mut exponent = C::F::ONE;
+        let mut evaluation = C::G::identity();
+        for coefficient in &coefficients {
+          evaluation += (*coefficient) * exponent;
+          exponent *= C::F::from(u64::from(u16::from(i)));
+        }
+        if evaluation != keys.original_verification_share(i) {
+          Err(RecoveryError::Failure)?;
+        }
+      }
+    }
+  }
+
+  Ok(())
+}
+
+/// Recover a shared secret from a list of of [`ThresholdKeys`].
 pub fn recover_key<C: GroupIo>(
   keys: &[ThresholdKeys<C>],
 ) -> Result<Zeroizing<C::F>, RecoveryError> {
-  let included = keys.iter().map(|keys| keys.params().i()).collect::<Vec<_>>();
+  let first_keys = keys.first().ok_or(RecoveryError::NoKeysProvided)?;
 
-  let keys_len = keys.len();
-  let mut keys = keys.iter();
-  let first_keys = keys.next().ok_or(RecoveryError::NoKeysProvided)?;
-
-  {
-    let t = first_keys.params().t();
-    if keys_len < usize::from(t) {
-      Err(RecoveryError::NotEnoughKeysProvided { required: t, provided: keys_len })?;
-    }
-  }
-
-  {
-    let first_params = (
-      first_keys.params().t(),
-      first_keys.params().n(),
-      first_keys.group_key(),
-      first_keys.current_scalar(),
-      first_keys.current_offset(),
-    );
-    for keys in keys.clone() {
-      let params = (
+  // Find a subset of the keys which are able to reconstruct the secret-sharing polynomial
+  let included = {
+    #[expect(clippy::type_complexity)]
+    fn parameters<C: GroupIo>(
+      keys: &ThresholdKeys<C>,
+    ) -> (u16, u16, C::G, C::F, C::F, Option<&[C::F]>) {
+      (
         keys.params().t(),
         keys.params().n(),
-        keys.group_key(),
+        keys.original_group_key(),
         keys.current_scalar(),
         keys.current_offset(),
-      );
-      if params != first_params {
-        Err(RecoveryError::InconsistentParameters)?;
-      }
+        match keys.interpolation() {
+          Interpolation::Constant(scalars) => Some(scalars),
+          Interpolation::Lagrange => None,
+        },
+      )
     }
-  }
+    let (params, first_parameters) = (first_keys.params(), parameters(first_keys));
 
-  let mut res: Zeroizing<_> =
-    first_keys.view(included.clone()).map_err(RecoveryError::DkgError)?.secret_share().clone();
-  for keys in keys {
-    *res.deref_mut() +=
-      keys.view(included.clone()).map_err(RecoveryError::DkgError)?.secret_share().deref();
-  }
-
-  if (C::generator() * res.deref()) != first_keys.group_key() {
-    Err(RecoveryError::Failure)?;
-  }
-
-  Ok(res)
-}
-
-/// Increment a list representing all possible permutations of a search space.
-///
-/// This is intended for permutating a set of size `<= slots.len()` and accordingly uses `None` to
-/// represent no selected value. `None` is the only value which may appear multiple times. For the
-/// values which are `Some`, their values will be unique and the result will be sorted.
-///
-/// This returns `false` if the permutations have been exhausted, as defined by having already
-/// yielded every unique set for which every member is _less than_ `Some(limit)`. In that case,
-/// `slots` is left as an undefined value.
-#[must_use]
-fn permutation(slots: &mut [Option<u16>], limit: u16) -> bool {
-  let Some(mut i) = slots.len().checked_sub(1) else { return false };
-  if limit == 0 {
-    return false;
-  }
-
-  // Increment the latest index we can
-  loop {
-    let slots_len = slots.len();
-    let Some(slot_value) = &mut slots[i] else {
-      slots[i] = Some(0);
-      break;
-    };
-
-    if let Some(increment) = slot_value.checked_add(1) {
-      // If this index is at its limit, retry with the prior index
-      let final_increment =
-        increment.saturating_add(u16::try_from(slots_len - 1 - i).unwrap_or(u16::MAX));
-      if final_increment >= limit {
-        if i == 0 {
-          return false;
+    let mut included = Vec::with_capacity(usize::from(params.t()));
+    for keys in keys {
+      // Check these keys are consistent in describing the access structure
+      {
+        if parameters(keys) != first_parameters {
+          Err(RecoveryError::InconsistentParameters)?;
         }
-        i -= 1;
-        continue;
+        for i in Participant::iter().take(usize::from(first_keys.params().n())) {
+          if keys.original_verification_share(i) != first_keys.original_verification_share(i) {
+            Err(RecoveryError::InconsistentParameters)?;
+          }
+        }
       }
 
-      // Assign this slot to its increment
-      *slot_value = increment;
-      break;
-    }
-  }
+      // Check these keys are well-formed with regards to their own secret share
+      if (C::generator() * keys.original_secret_share().deref()) !=
+        keys.original_verification_share(keys.params().i())
+      {
+        Err(RecoveryError::Failure)?;
+      }
 
-  // For the slot we incremented, initialize the following slots
-  {
-    let mut assigned_value = slots[i].expect("didn't assign a value in the above permutation loop");
-    for slot in slots.iter_mut().skip(i + 1) {
-      // This was checked when we checked `final_increment`
-      let incremented = assigned_value + 1;
-      assigned_value = incremented;
-      *slot = Some(assigned_value);
-    }
-    if assigned_value >= limit {
-      return false;
-    }
-  }
-
-  // Check this permutation is in the expected form
-  for i in 1 .. slots.len() {
-    debug_assert!(slots[i - 1] <= slots[i]);
-    if slots[i - 1].is_some() {
-      debug_assert!(slots[i - 1] < slots[i]);
-    }
-  }
-  // Check the limit is still respected
-  debug_assert!(slots.last() <= Some(&Some(limit)));
-
-  true
-}
-
-/// Recover a shared secret from a collection of [`dkg::ThresholdKeys`], ensuring the result is
-/// singular.
-///
-/// This performs a recovery for every possible permutation of the input keys, and accordingly has
-/// factorial complexity. It's intended for ensuring that any set of shares from a DKG as usable as
-/// intended. It SHOULD NOT be used for large set sizes.
-///
-/// This function assumes `keys` contains no entries for which
-/// `keys_i.params().i() == keys_j.params().i()`. It may spuriously error (with incorrect
-/// description) when such keys are passed to it.
-// TODO: Alternatively, a set of size the threshold could reconstruct the entire original
-// polynomial before re-dealing the secret shares and checking their equivalence to the existing
-// secret shares. This would avoid performing a permutation and wouldn't have quadratic complexity.
-pub fn recover_singular_key<C: GroupIo>(
-  keys: &[ThresholdKeys<C>],
-) -> Result<Zeroizing<C::F>, RecoveryError> {
-  let t_present = keys.len();
-  let t_necessary = keys.first().ok_or(RecoveryError::NoKeysProvided)?.params().t();
-
-  let mut to_remove = vec![
-    None;
-    t_present.checked_sub(usize::from(t_necessary)).ok_or(
-      RecoveryError::NotEnoughKeysProvided { required: t_necessary, provided: t_present }
-    )?
-  ];
-  let mut recovered = None;
-  while {
-    let mut keys = keys.to_vec();
-    for (i, to_remove) in to_remove.iter().flatten().enumerate() {
-      keys.remove(usize::from(*to_remove) - i);
-    }
-    let recovered_i = recover_key(&keys)?;
-    if recovered.is_none() {
-      recovered = Some(recovered_i.clone());
-    }
-    if recovered != Some(recovered_i) {
-      Err(RecoveryError::Failure)?;
+      // If we do not yet have enough keys to reconstruct the secret-sharing polynomial, and these
+      // keys are distinct from those already included, include them
+      if (included.len() < usize::from(params.t())) &&
+        (!included.iter().any(|included_keys: &&ThresholdKeys<_>| {
+          included_keys.params().i() == keys.params().i()
+        }))
+      {
+        included.push(keys);
+      }
     }
 
-    let n = u16::try_from(to_remove.len()).map_err(|_| RecoveryError::Failure)?;
-    permutation(&mut to_remove, n)
-  } {}
-  Ok(recovered.unwrap())
-}
+    // Ensure our subset of keys is sufficient for reconstruction
+    if included.len() < usize::from(params.t()) {
+      Err(RecoveryError::DkgError(DkgError::IncorrectAmountOfParticipants {
+        t: params.t(),
+        n: params.n(),
+        amount: included.len(),
+      }))?;
+    }
 
-#[test]
-fn test_permutation() {
-  // An empty set cannot be permutated
-  assert!(!permutation(&mut [], 1));
-  // When the limit is the first value incremented to, there are not further permutations
-  assert!(!permutation(&mut [None], 0));
+    included
+  };
 
-  {
-    let mut set = [None];
+  verify_polynomial(first_keys)?;
 
-    assert!(permutation(&mut set, 2));
-    assert_eq!(set, [Some(0)]);
-    assert!(permutation(&mut set, 2));
-    assert_eq!(set, [Some(1)]);
-
-    assert!(!permutation(&mut set, 2));
-  }
-
-  {
-    let mut set = [None, None];
-
-    assert!(permutation(&mut set, 2));
-    assert_eq!(set, [None, Some(0)]);
-    assert!(permutation(&mut set, 2));
-    assert_eq!(set, [None, Some(1)]);
-    assert!(permutation(&mut set, 2));
-    assert_eq!(set, [Some(0), Some(1)]);
-
-    assert!(!permutation(&mut set, 2));
-  }
-
-  {
-    let mut set = [None, None, None];
-
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [None, None, Some(0)]);
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [None, None, Some(1)]);
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [None, None, Some(2)]);
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [None, None, Some(3)]);
-
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [None, Some(0), Some(1)]);
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [None, Some(0), Some(2)]);
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [None, Some(0), Some(3)]);
-
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [None, Some(1), Some(2)]);
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [None, Some(1), Some(3)]);
-
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [None, Some(2), Some(3)]);
-
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [Some(0), Some(1), Some(2)]);
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [Some(0), Some(1), Some(3)]);
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [Some(0), Some(2), Some(3)]);
-
-    assert!(permutation(&mut set, 4));
-    assert_eq!(set, [Some(1), Some(2), Some(3)]);
-
-    assert!(!permutation(&mut set, 2));
-  }
+  Ok({
+    let mut result: Zeroizing<_> = Zeroizing::new(C::F::ZERO);
+    let included_i = included.iter().map(|keys| keys.params().i()).collect::<Vec<_>>();
+    for keys in included {
+      *result.deref_mut() +=
+        keys.view(included_i.clone()).map_err(RecoveryError::DkgError)?.secret_share().deref();
+    }
+    result
+  })
 }

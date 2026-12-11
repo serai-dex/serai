@@ -258,9 +258,9 @@ impl<F: PrimeField> Interpolation<F> {
             continue;
           }
 
-          let share = F::from(u64::from(u16::from(*l)));
-          num *= share;
-          denom *= share - i_f;
+          let l_f = F::from(u64::from(u16::from(*l)));
+          num *= l_f;
+          denom *= l_f - i_f;
         }
 
         // Safe as this will only be 0 if we're part of the above loop

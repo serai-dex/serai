@@ -17,17 +17,23 @@ rustdoc-args = ["--cfg", "docsrs"]
 workspace = true
 
 [dependencies]
-zeroize = { version = "1.5", default-features = false }
+zeroize = { version = "1.5", default-features = false, features = ["alloc"] }
 
 thiserror = { version = "2", default-features = false }
 
-ciphersuite = { path = "../../ciphersuite", version = "0.4.1", default-features = false }
+multiexp = { path = "../../multiexp", version = "0.5", default-features = false, features = ["alloc"] }
+ciphersuite = { path = "../../ciphersuite", version = "0.4.1", default-features = false, features = ["alloc"] }
 dkg = { path = "../", version = "0.6", default-features = false }
+
+[dev-dependencies]
+rand_core = { version = "0.6", default-features = false, features = ["std"] }
+dalek-ff-group = { path = "../../dalek-ff-group", default-features = false, features = ["std"] }
 
 [features]
 std = [
   "zeroize/std",
   "thiserror/std",
+  "multiexp/std",
   "ciphersuite/std",
   "dkg/std",
 ]

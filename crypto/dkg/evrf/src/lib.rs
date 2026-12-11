@@ -1065,7 +1065,7 @@ mod tests {
           keys.push(these_keys);
         }
 
-        let _ = dkg_recovery::recover_singular_key(&keys).unwrap();
+        let _ = dkg_recovery::recover_key(&keys).unwrap();
       }
     }
   }
