@@ -10,6 +10,8 @@ mod shims {
   pub enum ErrorKind {
     /// The stream unexpectedly hit EOF.
     UnexpectedEof,
+    /// A call to `Write::write` returned `Ok(0)` when this wasn't acceptable.
+    WriteZero,
     /// Another kind of error occurred.
     Other,
   }
@@ -56,11 +58,7 @@ mod shims {
     ///
     /// The error object itself is silently dropped when `alloc` is not enabled.
     pub fn other<E: 'static + IntoBoxSendSyncError>(error: E) -> Error {
-      #[cfg(not(feature = "alloc"))]
-      let res = Error { kind: ErrorKind::Other };
-      #[cfg(feature = "alloc")]
-      let res = Error { kind: ErrorKind::Other, error: error.into() };
-      res
+      Self::new(ErrorKind::Other, error)
     }
 
     /// The kind of error.
@@ -130,11 +128,29 @@ mod shims {
     /// Write the buffer, returning the amount of bytes written.
     fn write(&mut self, buf: &[u8]) -> Result<usize>;
     /// Write all of the bytes.
-    fn write_all(&mut self, buf: &[u8]) -> Result<()> {
-      if self.write(buf)? != buf.len() {
-        Err(Error::new(ErrorKind::UnexpectedEof, "writer ran out of bytes"))?;
+    fn write_all(&mut self, mut buf: &[u8]) -> Result<()> {
+      while !buf.is_empty() {
+        let written = self.write(buf)?;
+        if written == 0 {
+          Err(Error::new(ErrorKind::WriteZero, "writer wrote zero bytes"))?;
+        }
+        if written > buf.len() {
+          Err(Error::other("writer wrote more bytes than asked to write"))?;
+        }
+        buf = &buf[written ..];
       }
       Ok(())
+    }
+  }
+
+  impl Write for &mut [u8] {
+    fn write(&mut self, buf: &[u8]) -> Result<usize> {
+      let to_write = self.len().min(buf.len());
+      let dst = self
+        .split_off_mut(.. to_write)
+        .ok_or_else(|| Error::other("couldn't split off slice within length"))?;
+      dst.copy_from_slice(&buf[.. to_write]);
+      Ok(to_write)
     }
   }
 

@@ -107,7 +107,7 @@ fn musig() {
     // The keys should (de)serialize successfully
     for keys in created_keys.values() {
       let serialization = keys.serialize();
-      let mut serialization = serialization.as_slice();
+      let mut serialization = serialization.as_ref();
       let deserialized = ThresholdKeys::<Ristretto>::read(&mut serialization).unwrap();
       assert_eq!(serialization, []);
 

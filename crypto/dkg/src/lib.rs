@@ -16,7 +16,7 @@ use zeroize::{Zeroize as _, ZeroizeOnDrop, Zeroizing};
 use ciphersuite::{
   group::{
     ff::{Field as _, PrimeField},
-    Group as _, GroupEncoding as _,
+    Group as _, GroupEncoding,
   },
   GroupIo,
 };
@@ -668,7 +668,7 @@ impl<C: GroupIo> ThresholdKeys<C> {
   /// Write these keys to a type satisfying `std::io::Write`.
   ///
   /// This will not include the ephemeral scalar/offset.
-  pub fn write<W: io::Write>(&self, writer: &mut W) -> io::Result<()> {
+  pub fn write(&self, mut writer: impl io::Write) -> io::Result<()> {
     writer.write_all(&self.core.params.t.to_le_bytes())?;
     writer.write_all(&self.core.params.n.to_le_bytes())?;
     writer.write_all(&u16::from(self.core.params.i).to_le_bytes())?;
@@ -693,12 +693,33 @@ impl<C: GroupIo> ThresholdKeys<C> {
     Ok(())
   }
 
-  /// Serialize these keys to a `Vec<u8>`.
+  /// Serialize these keys to a `Box<[u8]>`.
   ///
   /// This serialization will not include the ephemeral scalar/offset.
-  pub fn serialize(&self) -> Zeroizing<Vec<u8>> {
-    let mut serialized = Zeroizing::new(vec![]);
-    self.write::<Vec<u8>>(serialized.as_mut()).unwrap();
+  pub fn serialize(&self) -> Zeroizing<Box<[u8]>> {
+    let len = {
+      let scalar_len = <C::F as PrimeField>::Repr::default().as_ref().len();
+      let point_len = <C::G as GroupEncoding>::Repr::default().as_ref().len();
+
+      let params_len = 3 * 0u16.to_le_bytes().len();
+      let interpolation_len = 1 +
+        (match &self.core.interpolation {
+          Interpolation::Constant(c) => c.len() * scalar_len,
+          Interpolation::Lagrange => 0,
+        });
+      let share_len = scalar_len;
+      let verification_shares_len = usize::from(self.core.params.n - 1) * point_len;
+
+      params_len + interpolation_len + share_len + verification_shares_len
+    };
+
+    let mut serialized = Zeroizing::new(vec![0; len].into_boxed_slice());
+    #[expect(clippy::assert_is_empty)]
+    {
+      let mut serialized: &mut [u8] = serialized.as_mut();
+      self.write(&mut serialized).unwrap();
+      assert!(serialized.is_empty());
+    }
     serialized
   }
 

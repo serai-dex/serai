@@ -1,4 +1,4 @@
-use core::marker::PhantomData;
+use core::{marker::PhantomData, ops::DerefMut as _};
 use std::collections::HashMap;
 
 use zeroize::Zeroizing;
@@ -129,8 +129,8 @@ impl<P: KeyGenParams> KeyGenDb<P> {
 
     let mut keys = Zeroizing::new(vec![]);
     for (substrate_keys, network_keys) in substrate_keys.iter().zip(network_keys) {
-      keys.extend(substrate_keys.serialize().as_slice());
-      keys.extend(network_keys.serialize().as_slice());
+      substrate_keys.write(keys.deref_mut()).unwrap();
+      network_keys.write(keys.deref_mut()).unwrap();
     }
     _db::KeyShares::set(txn, &session, &keys);
   }
