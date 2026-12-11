@@ -21,7 +21,6 @@ zeroize = { version = "1.5", default-features = false, features = ["alloc"] }
 
 thiserror = { version = "2", default-features = false }
 
-multiexp = { path = "../../multiexp", version = "0.5", default-features = false, features = ["alloc"] }
 ciphersuite = { path = "../../ciphersuite", version = "0.4.1", default-features = false, features = ["alloc"] }
 dkg = { path = "../", version = "0.6", default-features = false }
 
@@ -33,7 +32,6 @@ dalek-ff-group = { path = "../../dalek-ff-group", default-features = false, feat
 std = [
   "zeroize/std",
   "thiserror/std",
-  "multiexp/std",
   "ciphersuite/std",
   "dkg/std",
 ]

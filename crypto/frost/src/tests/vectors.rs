@@ -11,8 +11,8 @@ use rand_chacha::ChaCha20Rng;
 use ciphersuite::group::{ff::PrimeField as _, GroupEncoding as _};
 
 use crate::{
+  dkg::{Participant, ThresholdParams, Interpolation, ThresholdKeys},
   curve::Curve,
-  Participant, ThresholdKeys,
   algorithm::{Hram, IrtfSchnorr},
   sign::{
     Writable as _, Nonce, GeneratorCommitments, NonceCommitments, Commitments, Preprocess,
@@ -114,38 +114,31 @@ impl From<serde_json::Value> for Vectors {
   }
 }
 
-// Load these vectors into ThresholdKeys using a custom serialization it'll deserialize
+// Load these vectors into ThresholdKeys
 fn vectors_to_multisig_keys<C: Curve>(vectors: &Vectors) -> HashMap<Participant, ThresholdKeys<C>> {
   let shares = vectors
     .shares
     .iter()
-    .map(|secret| C::read_F(hex::decode(secret).unwrap().as_slice()).unwrap())
+    .map(|share| C::read_F(hex::decode(share).unwrap().as_slice()).unwrap())
     .collect::<Vec<_>>();
-  let verification_shares = shares.iter().map(|secret| C::generator() * secret).collect::<Vec<_>>();
+  let verification_shares = Participant::iter()
+    .zip(&shares)
+    .map(|(i, share)| (i, C::generator() * share))
+    .collect::<HashMap<_, _>>();
 
   let mut keys = HashMap::new();
-  for i in 1 ..= u16::try_from(shares.len()).unwrap() {
-    // Manually re-implement the serialization for ThresholdKeys to import this data
-    let mut serialized = vec![];
-    serialized.extend(vectors.threshold.to_le_bytes());
-    serialized.extend(u16::try_from(shares.len()).unwrap().to_le_bytes());
-    serialized.extend(i.to_le_bytes());
-    serialized.push(1);
-    serialized.extend(shares[usize::from(i) - 1].to_repr().as_ref());
-    for share in &verification_shares {
-      serialized.extend(share.to_bytes().as_ref());
-    }
-
-    let these_keys = ThresholdKeys::<C>::read(serialized.as_slice()).unwrap();
-    assert_eq!(these_keys.params().t(), vectors.threshold);
-    assert_eq!(usize::from(these_keys.params().n()), shares.len());
-    let participant = Participant::new(i).unwrap();
-    assert_eq!(these_keys.params().i(), participant);
-    assert_eq!(these_keys.original_secret_share().deref(), &shares[usize::from(i - 1)]);
+  let n = u16::try_from(shares.len()).unwrap();
+  for (i, share) in Participant::iter().zip(shares) {
+    let these_keys = ThresholdKeys::<C>::new(
+      ThresholdParams::new(vectors.threshold, n, i).unwrap(),
+      Interpolation::Lagrange,
+      Zeroizing::new(share),
+      verification_shares.clone(),
+    )
+    .unwrap();
     assert_eq!(hex::encode(these_keys.group_key().to_bytes().as_ref()), vectors.group_key);
-    keys.insert(participant, these_keys);
+    keys.insert(i, these_keys);
   }
-
   keys
 }
 

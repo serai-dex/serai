@@ -2196,6 +2196,7 @@ name = "dkg"
 version = "0.6.1"
 dependencies = [
  "ciphersuite 0.4.2",
+ "multiexp",
  "std-shims 0.1.5",
  "zeroize",
 ]
@@ -2244,7 +2245,6 @@ dependencies = [
  "ciphersuite 0.4.2",
  "dalek-ff-group",
  "dkg",
- "multiexp",
  "rand_core 0.6.4",
  "thiserror 2.0.21",
  "zeroize",

@@ -16,7 +16,7 @@ use zeroize::{Zeroize as _, ZeroizeOnDrop, Zeroizing};
 use ciphersuite::{
   group::{
     ff::{Field as _, PrimeField},
-    GroupEncoding as _,
+    Group as _, GroupEncoding as _,
   },
   GroupIo,
 };
@@ -102,6 +102,9 @@ pub enum DkgError {
     shares: usize,
   },
 
+  /// The secret share was not consistent with the context.
+  IncorrectSecretShare,
+
   /// An inapplicable method of interpolation was specified.
   InapplicableInterpolation(&'static str),
 
@@ -136,6 +139,9 @@ impl fmt::Display for DkgError {
       }
       Self::IncorrectAmountOfVerificationShares { n, shares } => {
         write!(f, "incorrect amount of verification shares (n = {n} yet {shares} provided)")
+      }
+      Self::IncorrectSecretShare => {
+        write!(f, "secret share inconsistent with the context")
       }
       Self::InapplicableInterpolation(method) => {
         write!(f, "inapplicable method of interpolation ({method})")
@@ -240,6 +246,26 @@ pub enum Interpolation<F: PrimeField> {
   Lagrange,
 }
 
+fn lagrange<F: PrimeField>(i: Participant, included: &[Participant]) -> F {
+  let i_f = F::from(u64::from(u16::from(i)));
+
+  let mut num = F::ONE;
+  let mut denom = F::ONE;
+  for l in included {
+    if i == *l {
+      continue;
+    }
+
+    let l_f = F::from(u64::from(u16::from(*l)));
+    num *= l_f;
+    denom *= l_f - i_f;
+  }
+
+  // Safe as this will only be 0 if we're part of the above loop
+  // (which we have an if case to avoid)
+  num * denom.invert().unwrap()
+}
+
 impl<F: PrimeField> Interpolation<F> {
   /// The interpolation factor for this participant, for the included set of participants.
   ///
@@ -248,25 +274,7 @@ impl<F: PrimeField> Interpolation<F> {
   fn interpolation_factor(&self, i: Participant, included: &[Participant]) -> F {
     match self {
       Interpolation::Constant(c) => c[usize::from(u16::from(i) - 1)],
-      Interpolation::Lagrange => {
-        let i_f = F::from(u64::from(u16::from(i)));
-
-        let mut num = F::ONE;
-        let mut denom = F::ONE;
-        for l in included {
-          if i == *l {
-            continue;
-          }
-
-          let l_f = F::from(u64::from(u16::from(*l)));
-          num *= l_f;
-          denom *= l_f - i_f;
-        }
-
-        // Safe as this will only be 0 if we're part of the above loop
-        // (which we have an if case to avoid)
-        num * denom.invert().unwrap()
-      }
+      Interpolation::Lagrange => lagrange::<F>(i, included),
     }
   }
 }
@@ -351,7 +359,7 @@ pub struct ThresholdView<C: GroupIo> {
   scalar: C::F,
   offset: C::F,
   group_key: C::G,
-  included: Vec<Participant>,
+  included: Box<[Participant]>,
   secret_share: Zeroizing<C::F>,
   original_verification_shares: HashMap<Participant, C::G>,
   verification_shares: HashMap<Participant, C::G>,
@@ -428,23 +436,76 @@ impl<C: GroupIo> ThresholdKeys<C> {
       }
     }
 
-    match &interpolation {
-      Interpolation::Constant(factors) => {
+    if (C::generator() * secret_share.deref()) != verification_shares[&params.i] {
+      Err(DkgError::IncorrectSecretShare)?;
+    }
+
+    let group_key = match &interpolation {
+      Interpolation::Constant(scalars) => {
         if params.t() != params.n() {
           Err(DkgError::InapplicableInterpolation("constant interpolation for keys where t != n"))?;
         }
-        if factors.len() != usize::from(params.n()) {
+        if scalars.len() != usize::from(params.n()) {
           Err(DkgError::InapplicableInterpolation(
             "constant interpolation for a different amount of participants than present",
           ))?;
         }
-      }
-      Interpolation::Lagrange => {}
-    }
 
-    let t = Participant::iter().take(usize::from(params.t())).collect::<Vec<_>>();
-    let group_key =
-      t.iter().map(|i| verification_shares[i] * interpolation.interpolation_factor(*i, &t)).sum();
+        multiexp::multiexp_vartime(
+          &scalars
+            .iter()
+            .zip(Participant::iter().take(usize::from(params.n())))
+            .map(|(scalar, i)| (*scalar, verification_shares[&i]))
+            .collect::<Box<[_]>>(),
+        )
+      }
+
+      Interpolation::Lagrange => {
+        // Reconstruct each coefficient of the original secret-sharing polynomial
+        let coefficients = {
+          let included = || Participant::iter().take(usize::from(params.t()));
+          let lagrange = {
+            let included = included().collect::<Box<[_]>>();
+            included.iter().map(|i| lagrange::<C::F>(*i, &included)).collect::<Box<[_]>>()
+          };
+          let inverses = included()
+            .map(|i| C::F::from(u64::from(u16::from(i))).invert().unwrap())
+            .collect::<Box<[_]>>();
+
+          let mut evaluations = included().map(|i| verification_shares[&i]).collect::<Box<[_]>>();
+          let mut coefficients = vec![C::G::identity(); usize::from(params.t())].into_boxed_slice();
+          for coefficient in &mut coefficients {
+            // Interpolate to the 0'th coefficient
+            for (lagrange, evaluation) in lagrange.iter().zip(&evaluations) {
+              *coefficient += (*evaluation) * lagrange;
+            }
+            // Subtract out the 0'th coefficient and shift each evaluation down
+            for (inverse, evaluation) in inverses.iter().zip(&mut evaluations) {
+              *evaluation -= *coefficient;
+              *evaluation *= inverse;
+            }
+          }
+          coefficients
+        };
+
+        // Evaluate the polynomial in exponent and verify the verification shares are consistent
+        for i in Participant::iter().take(usize::from(params.n())) {
+          let mut exponent = C::F::ONE;
+          let mut evaluation = C::G::identity();
+          for coefficient in &coefficients {
+            evaluation += (*coefficient) * exponent;
+            exponent *= C::F::from(u64::from(u16::from(i)));
+          }
+          if evaluation != verification_shares[&i] {
+            Err(DkgError::InapplicableInterpolation(
+              "Lagrange interpolation but the evaluations aren't of a degree-`t - 1` polynomial",
+            ))?;
+          }
+        }
+
+        coefficients[0]
+      }
+    };
 
     Ok(ThresholdKeys {
       core: Arc::new(ThresholdCore {
@@ -600,7 +661,7 @@ impl<C: GroupIo> ThresholdKeys<C> {
       secret_share,
       original_verification_shares: self.core.verification_shares.clone(),
       verification_shares,
-      included,
+      included: included.into_boxed_slice(),
     })
   }
 
@@ -623,17 +684,18 @@ impl<C: GroupIo> ThresholdKeys<C> {
     let mut share_bytes = self.core.secret_share.to_repr();
     writer.write_all(share_bytes.as_ref())?;
     share_bytes.as_mut().zeroize();
-    for l in 1 ..= self.core.params.n {
-      writer.write_all(
-        self.core.verification_shares[&Participant::new(l).unwrap()].to_bytes().as_ref(),
-      )?;
+    for l in Participant::iter().take(usize::from(self.core.params.n)) {
+      if l == self.core.params.i {
+        continue;
+      }
+      writer.write_all(self.core.verification_shares[&l].to_bytes().as_ref())?;
     }
     Ok(())
   }
 
   /// Serialize these keys to a `Vec<u8>`.
   ///
-  /// This will not include the ephemeral scalar/offset.
+  /// This serialization will not include the ephemeral scalar/offset.
   pub fn serialize(&self) -> Zeroizing<Vec<u8>> {
     let mut serialized = Zeroizing::new(vec![]);
     self.write::<Vec<u8>>(serialized.as_mut()).unwrap();
@@ -676,7 +738,11 @@ impl<C: GroupIo> ThresholdKeys<C> {
 
     let mut verification_shares = HashMap::new();
     for l in Participant::iter().take(usize::from(n)) {
-      verification_shares.insert(l, C::read_G(&mut reader)?);
+      if l == i {
+        verification_shares.insert(l, C::generator() * secret_share.deref());
+      } else {
+        verification_shares.insert(l, C::read_G(&mut reader)?);
+      }
     }
 
     ThresholdKeys::new(
