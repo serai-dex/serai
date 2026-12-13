@@ -4,7 +4,10 @@
 #![no_std]
 
 use prime_field::subtle::{Choice, CtOption};
-use ciphersuite::group::{ff::PrimeField, Group, GroupEncoding};
+use ciphersuite::group::{
+  ff::{PrimeField, FromUniformBytes},
+  Group, GroupEncoding,
+};
 
 pub use curve25519_dalek::Scalar as FieldElement;
 
@@ -14,8 +17,14 @@ prime_field::odd_prime_field!(
   Scalar,
   "0fffffffffffffffffffffffffffffffe53f4debb78ff96877063f0306eef96b",
   "0a",
-  false
+  false,
 );
+
+impl FromUniformBytes<64> for Scalar {
+  fn from_uniform_bytes(bytes: &[u8; 64]) -> Self {
+    Self::from_uniform_slice(bytes.as_slice())
+  }
+}
 
 /// A ciphersuite defined around the embedwards25519 elliptic curve.
 #[derive(Clone, Copy, Debug)]

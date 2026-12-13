@@ -19,7 +19,7 @@ use subtle::{Choice, CtOption};
 use curve25519_dalek::edwards::EdwardsPoint as DEdwardsPoint;
 pub use curve25519_dalek::{Scalar, ristretto::RistrettoPoint};
 
-use ::ciphersuite::group::{Group, GroupEncoding, prime::PrimeGroup};
+use ::ciphersuite::group::{ff::FromUniformBytes, Group, GroupEncoding, prime::PrimeGroup};
 
 mod ciphersuite;
 pub use crate::ciphersuite::{Ed25519, Ristretto};
@@ -276,5 +276,11 @@ prime_field::odd_prime_field_with_specific_repr!(
   "0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffed",
   "02",
   false,
-  crate::ThirtyTwoArray
+  crate::ThirtyTwoArray,
 );
+
+impl FromUniformBytes<64> for FieldElement {
+  fn from_uniform_bytes(bytes: &[u8; 64]) -> Self {
+    Self::from_uniform_slice(bytes.as_slice())
+  }
+}

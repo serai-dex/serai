@@ -4,9 +4,7 @@ use core::{
 };
 
 use prime_field::{
-  subtle::{
-    Choice, CtOption, ConstantTimeEq, ConditionallySelectable, ConditionallyNegatable as _,
-  },
+  subtle::{Choice, CtOption, ConstantTimeEq, ConditionallySelectable},
   zeroize::Zeroize,
   rand_core::RngCore,
 };
@@ -33,7 +31,7 @@ const G_Y: FieldElement = {
     dest[i] = bytes.as_slice()[i];
     i += 1;
   }
-  FieldElement::from_bytes(&dest).unwrap()
+  FieldElement::const_from_repr(&dest).unwrap()
 };
 
 const G_X: FieldElement = {
@@ -49,12 +47,12 @@ const G_X: FieldElement = {
     dest[i] = bytes.as_slice()[i];
     i += 1;
   }
-  FieldElement::from_bytes(&dest).unwrap()
+  FieldElement::const_from_repr(&dest).unwrap()
 };
 
 fn recover_x(y: FieldElement) -> CtOption<FieldElement> {
   #[expect(non_snake_case)]
-  let D = -<FieldElement as From<u16>>::from(39081u16);
+  let D = -<FieldElement as From<u64>>::from(39081u64);
 
   let ysq = y.square();
   #[expect(non_snake_case)]
@@ -62,7 +60,7 @@ fn recover_x(y: FieldElement) -> CtOption<FieldElement> {
   (D_ysq - FieldElement::ONE).invert().and_then(|inverted| {
     let xsq = (ysq - FieldElement::ONE) * inverted;
     xsq.sqrt().and_then(|mut x| {
-      x.conditional_negate(x.is_odd());
+      x = <_>::conditional_select(&x, &-x, x.is_odd());
       CtOption::new(x, (xsq + ysq).ct_eq(&(FieldElement::ONE + (xsq * D_ysq))))
     })
   })
@@ -124,7 +122,7 @@ impl Add for Point {
   type Output = Point;
   fn add(self, other: Self) -> Self {
     #[expect(non_snake_case)]
-    let D = -<FieldElement as From<u16>>::from(39081u16);
+    let D = -<FieldElement as From<u64>>::from(39081u64);
 
     // 12 muls, 7 additions, 4 negations
     let xcp = self.x * other.x;
@@ -332,7 +330,7 @@ impl GroupEncoding for Point {
     // Parse y, recover x
     FieldElement::from_repr(bytes).and_then(|y| {
       recover_x(y).and_then(|mut x| {
-        x.conditional_negate(x.is_odd().ct_eq(&!sign));
+        x = <_>::conditional_select(&x, &-x, x.is_odd().ct_eq(&!sign));
         let not_negative_zero = !(x.is_zero() & sign);
         let point = Point { x, y, z: FieldElement::ONE };
         CtOption::new(point, not_negative_zero & point.is_torsion_free())

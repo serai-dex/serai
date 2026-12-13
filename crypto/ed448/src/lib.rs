@@ -12,7 +12,7 @@ prime_field::odd_prime_field!(
     "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
   ),
   "07",
-  false
+  false,
 );
 
 prime_field::odd_prime_field!(
@@ -23,8 +23,14 @@ prime_field::odd_prime_field!(
     "7cca23e9c44edb49aed63690216cc2728dc58f552378c292ab5844f3",
   ),
   "02",
-  false
+  false,
 );
+
+impl prime_field::ff::FromUniformBytes<114> for Scalar {
+  fn from_uniform_bytes(bytes: &[u8; 114]) -> Self {
+    Self::from_uniform_slice(bytes.as_slice())
+  }
+}
 
 mod point;
 pub use point::Point;

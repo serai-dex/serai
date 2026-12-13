@@ -1,6 +1,16 @@
 prime_field::odd_prime_field!(
-  Scalar,
-  "0x1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed",
+  TestField,
+  // 2**255 - 19
+  "0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffed",
   "02",
-  false
+  false,
 );
+
+#[test]
+fn is_5_mod_8() {
+  use prime_field::ff::PrimeFieldBits as _;
+  assert_eq!(
+    TestField::char_le_bits().into_iter().take(3).collect::<Vec<_>>(),
+    [true, false, true]
+  );
+}

@@ -9,104 +9,21 @@ pub use rand_core;
 pub use ff;
 
 #[doc(hidden)]
-pub mod __prime_field_private {
-  pub use crypto_bigint;
-  pub use paste;
-  #[cfg(feature = "std")]
-  pub use ff_group_tests;
-
-  use crypto_bigint::{Word, Uint, modular::ConstMontyParams};
-
-  /// Remove the "0x"-prefix from a hex string.
-  ///
-  /// May panic if the string isn't valid hex.
-  pub const fn hex_str_without_prefix(hex: &str) -> &str {
-    if hex.len() < 2 {
-      return hex;
-    }
-
-    if hex.as_bytes()[1] == b'x' {
-      assert!(hex.as_bytes()[0] == b'0', "invalid hex string for modulus");
-      hex.split_at(2).1
-    } else {
-      hex
-    }
-  }
-
-  #[expect(clippy::as_conversions)]
-  pub const fn uint_to_u64_words<const LIMBS: usize, const WORDS: usize>(
-    value: Uint<LIMBS>,
-  ) -> [u64; WORDS] {
-    let mut res = [0u64; WORDS];
-    let mut i = 0;
-    while i < Uint::<LIMBS>::LIMBS {
-      let word: Word = value.as_limbs()[i].0;
-      const {
-        assert!(Word::BITS <= u64::BITS);
-      }
-      let word = word as u64;
-      let bits = i * (Word::BITS as usize);
-      let j = bits / (u64::BITS as usize);
-      res[j] |= (word << (bits % (u64::BITS as usize))) as u64;
-      if (j + 1) < WORDS {
-        if let Some(remaining_bits) =
-          ((bits % (u64::BITS as usize)) + (Word::BITS as usize)).checked_sub(u64::BITS as usize)
-        {
-          if remaining_bits != 0 {
-            res[j + 1] |= (word >> ((Word::BITS as usize) - remaining_bits)) as u64;
-          }
-        }
-      }
-      i += 1;
-    }
-    res
-  }
-
-  pub const fn u64_words_to_uint<const LIMBS: usize, const WORDS: usize>(
-    words: [u64; WORDS],
-  ) -> Uint<LIMBS> {
-    let mut reconstruction = Uint::<LIMBS>::ZERO;
-    let mut i = 0;
-    #[expect(clippy::as_conversions, clippy::cast_possible_truncation)]
-    while i < WORDS {
-      const {
-        assert!(Uint::<LIMBS>::BITS < u32::MAX);
-      }
-      reconstruction = reconstruction
-        .bitor(&Uint::<LIMBS>::from_u64(words[i]).shl_vartime((i * (u64::BITS as usize)) as u32));
-      i += 1;
-    }
-    reconstruction
-  }
-
-  #[expect(non_snake_case)]
-  pub const fn calculate_S<const LIMBS: usize, P: ConstMontyParams<LIMBS>>() -> u32 {
-    let mut i = 0;
-    loop {
-      let bit = P::PARAMS.modulus().as_ref().wrapping_sub(&Uint::<LIMBS>::ONE).bit_vartime(i);
-      if !bit {
-        i += 1;
-        continue;
-      }
-      break;
-    }
-    i
-  }
-}
+pub mod private;
 
 /// Construct a odd-prime field with a specified `Repr`.
 ///
 /// The length of the `modulus_as_be_hex` string will effect the size of the underlying
-/// representation and the encoding. It MAY have a "0x" prefix, if preferred. It MUST encode an odd
-/// prime number.
+/// representation and the encoding. It MAY have a "0x" prefix, if preferred. It MUST be the
+/// big-endian encoding an odd prime number.
 ///
 /// `multiplicative_generator_as_be_hex` MAY have a "0x" prefix. It MAY be short and of a length
 /// less than `modulus_as_be_hex`. It MUST meet the requirements as stated in the documentation for
-/// [`ff::PrimeField::MULTIPLICATIVE_GENERATOR`].
+/// [`prime_field::ff::PrimeField::MULTIPLICATIVE_GENERATOR`].
 ///
 /// `big_endian` controls if the encoded representation will be big-endian or not.
 ///
-/// `repr` must satisfy the requirements for `PrimeField::Repr`.
+/// `repr` MUST satisfy the requirements for `PrimeField::Repr`.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! odd_prime_field_with_specific_repr {
@@ -115,89 +32,118 @@ macro_rules! odd_prime_field_with_specific_repr {
     $modulus_as_be_hex: expr,
     $multiplicative_generator_as_be_hex: expr,
     $big_endian: literal,
-    $repr: path
+    $repr: path,
   ) => {
-    prime_field::__prime_field_private::paste::paste! {
+    prime_field::private::paste::paste! {
       mod [<$name __prime_field_private>] {
         use core::{
-          ops::*,
+          ops::{Add, AddAssign, Sub, SubAssign, Mul, MulAssign, Neg},
           iter::{Sum, Product},
         };
         use prime_field::{
-          subtle::{
-            Choice, CtOption, ConstantTimeEq, ConditionallySelectable, ConditionallyNegatable,
-          },
+          subtle::{Choice, CtOption, ConstantTimeEq, ConditionallySelectable},
           zeroize::Zeroize,
           rand_core::RngCore,
-          ff::*,
-          __prime_field_private::{
+          ff::{Field, PrimeField, FieldBits, PrimeFieldBits},
+          private::{
             crypto_bigint::{
               ctutils::{self, CtEq as _, CtSelect as _, CtNeg as _},
               Limb, Encoding, Integer, Uint,
-              modular::{ConstMontyParams, ConstMontyForm},
-              const_monty_params,
+              modular::{FixedMontyParams, ConstMontyParams, ConstMontyForm},
             },
-            *,
+            trim_hex_prefix, be_hex_to_uint, const_equals, uint_to_le_u64_words,
           },
         };
 
-        const MODULUS_WITHOUT_PREFIX: &str = hex_str_without_prefix($modulus_as_be_hex);
-        const MULTIPLICATIVE_GENERATOR_WITHOUT_PREFIX: &str =
-          hex_str_without_prefix($multiplicative_generator_as_be_hex);
+        const MODULUS_BYTES: usize = trim_hex_prefix($modulus_as_be_hex).len() / 2;
+        type UnderlyingUint = Uint<{ MODULUS_BYTES.div_ceil(Limb::BYTES) }>;
 
-        const MODULUS_BYTES: usize = MODULUS_WITHOUT_PREFIX.len() / 2;
-        /*
-          `crypto-bigint` only implements some methods for some limbs, due to the lack of const
-          generics. `next_power_of_two` pays a performance penalty yet effectively ensures this
-          `Uint` type is fully defined.
-        */
-        type UnderlyingUint = Uint<{ MODULUS_BYTES.div_ceil(Limb::BYTES).next_power_of_two() }>;
-
-        const PADDED_MODULUS_WITHOUT_PREFIX_BYTES: [u8; 2 * UnderlyingUint::BYTES] = {
-          let mut res = [b'0'; 2 * UnderlyingUint::BYTES];
-          let start = (2 * UnderlyingUint::BYTES) - MODULUS_WITHOUT_PREFIX.len();
-          let mut i = start;
-          while i < (2 * UnderlyingUint::BYTES) {
-            res[i] = MODULUS_WITHOUT_PREFIX.as_bytes()[i - start];
-            i += 1;
-          }
-          res
-        };
-        const PADDED_MODULUS_WITHOUT_PREFIX: &str = {
-          match core::str::from_utf8(&PADDED_MODULUS_WITHOUT_PREFIX_BYTES) {
-            Ok(res) => res,
-            Err(_) => panic!("couldn't successfully pad modulus"),
-          }
-        };
-
-        const PADDED_MULTIPLICATIVE_GENERATOR_WITHOUT_PREFIX_BYTES:
-          [u8; 2 * UnderlyingUint::BYTES] = {
-          let mut res = [b'0'; 2 * UnderlyingUint::BYTES];
-          let start = (2 * UnderlyingUint::BYTES) - MULTIPLICATIVE_GENERATOR_WITHOUT_PREFIX.len();
-          let mut i = start;
-          while i < (2 * UnderlyingUint::BYTES) {
-            res[i] = MULTIPLICATIVE_GENERATOR_WITHOUT_PREFIX.as_bytes()[i - start];
-            i += 1;
-          }
-          res
-        };
-        const PADDED_MULTIPLICATIVE_GENERATOR_WITHOUT_PREFIX: &str = {
-          match core::str::from_utf8(&PADDED_MULTIPLICATIVE_GENERATOR_WITHOUT_PREFIX_BYTES) {
-            Ok(res) => res,
-            Err(_) => panic!("couldn't successfully pad multiplicative generator"),
-          }
-        };
-
-        const_monty_params!(Params, UnderlyingUint, PADDED_MODULUS_WITHOUT_PREFIX);
+        #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+        struct Params;
+        impl ConstMontyParams<{ UnderlyingUint::LIMBS }> for Params {
+          const LIMBS: usize = UnderlyingUint::LIMBS;
+          const PARAMS: FixedMontyParams<{ UnderlyingUint::LIMBS }> =
+            FixedMontyParams::new_vartime(
+              be_hex_to_uint::<
+                { UnderlyingUint::LIMBS }, { 2 * UnderlyingUint::BYTES },
+              >($modulus_as_be_hex).to_odd().expect_copied("modulus wasn't odd")
+            );
+        }
         type Underlying = ConstMontyForm<Params, { UnderlyingUint::LIMBS }>;
 
         const MODULUS: &UnderlyingUint = Params::PARAMS.modulus().as_ref();
-        const MODULUS_MINUS_ONE: UnderlyingUint = MODULUS.wrapping_sub(&UnderlyingUint::ONE);
-        const MODULUS_MINUS_TWO: UnderlyingUint = MODULUS.wrapping_sub(&UnderlyingUint::from_u8(2));
-        const T: UnderlyingUint = MODULUS_MINUS_ONE.shr_vartime($name::S);
 
-        /// A field automatically generated with `prime-field`.
-        #[derive(Clone, Copy, Eq, Debug)]
+        const MULTIPLICATIVE_GENERATOR: Underlying = Underlying::new(
+          &be_hex_to_uint::<
+            { UnderlyingUint::LIMBS }, { 2 * UnderlyingUint::BYTES },
+          >($multiplicative_generator_as_be_hex)
+        );
+
+        /// The solution for [`prime_field::ff::PrimeField::S`].
+        ///
+        /// "This is the number of leading zero bits in the little-endian bit representation of
+        /// `modulus - 1`".
+        const S: u32 = {
+          let modulus = Params::PARAMS.modulus().as_ref();
+          let modulus_minus_one = modulus.wrapping_sub(&UnderlyingUint::ONE);
+          // `trailing_zeros_vartime` is used as this considers a _big-endian_ bit representation
+          modulus_minus_one.trailing_zeros_vartime()
+        };
+
+        /// The solution for `t`.
+        ///
+        /// `t` is referenced in the equations for [`prime_field::ff::PrimeField::S`] and
+        /// [`prime_field::ff::PrimeField::ROOT_OF_UNITY`]. It is explicitly defined as
+        /// `t = (modulus - 1) >> S`. It is also defined as satisfying
+        /// `2.pow(S) * t = modulus - 1`, where `t` is odd.
+        ///
+        /// This is used to calculate [`prime_field::ff::PrimeField::ROOT_OF_UNITY`], and
+        /// potentially used to calculate square roots.
+        const T: UnderlyingUint = {
+          let t = MODULUS.wrapping_sub(&UnderlyingUint::ONE).shr_vartime($name::S);
+          assert!({
+            let lhs = UnderlyingUint::ONE.shl_vartime(S).checked_mul(&t);
+            let lhs = lhs.expect_copied(
+              "`2.pow(S) * t` overflowed the `Uint` for the modulus they were derived from"
+            );
+            let rhs = {
+              let modulus = Params::PARAMS.modulus().as_ref();
+              modulus.wrapping_sub(&UnderlyingUint::ONE)
+            };
+            const_equals(lhs, rhs)
+          });
+          assert!(t.is_odd().to_bool());
+          t
+        };
+
+        /// The solution for [`prime_field::ff::PrimeField::ROOT_OF_UNITY`].
+        ///
+        /// "It can be calculated by exponentiating `Self::MULTIPLICATIVE_GENERATOR` by `t`".
+        ///
+        /// This is a `2.pow(S)`-root of unity.
+        const ROOT_OF_UNITY: Underlying = {
+          let root_of_unity = MULTIPLICATIVE_GENERATOR.pow(&T);
+          assert!(const_equals(
+            root_of_unity.pow(&UnderlyingUint::ONE.shl_vartime(S)).retrieve(),
+            UnderlyingUint::ONE,
+          ));
+          root_of_unity
+        };
+
+        /// The solution for [`prime_field::ff::PrimeField::DELTA`].
+        ///
+        /// "It can be calculated by exponentiating `Self::MULTIPLICATIVE_GENERATOR` by `2^s`".
+        ///
+        /// This is a generator of a `T`-order subgroup of the multiplicative group over the
+        /// modulus.
+        const DELTA: Underlying = {
+          let delta = MULTIPLICATIVE_GENERATOR.pow(&UnderlyingUint::ONE.shl_vartime(S));
+          assert!(const_equals(delta.pow(&T).retrieve(), UnderlyingUint::ONE));
+          delta
+        };
+
+        /// A field automatically generated with [`prime-field`].
+        #[derive(Clone, Copy, Debug)]
         #[repr(transparent)]
         pub struct $name(Underlying);
 
@@ -207,69 +153,9 @@ macro_rules! odd_prime_field_with_specific_repr {
           }
         }
 
-        impl $name {
-          /// Create a `$name` from the `Uint` type underlying it.
-          #[expect(clippy::same_name_method)]
-          const fn from(value: &UnderlyingUint) -> Self {
-            $name(Underlying::new(value))
-          }
-
-          /// Create a `$name` from bytes within a `const` context.
-          ///
-          /// This function executes in variable time. `<$name as PrimeField>::from_repr` SHOULD
-          /// be used instead.
-          pub const fn from_bytes(value: &[u8; MODULUS_BYTES]) -> Option<Self> {
-            let mut expanded_repr = [0; UnderlyingUint::BYTES];
-            let repr: &[u8] = value.as_slice();
-            let (uint, repr) = if $big_endian {
-              let start = UnderlyingUint::BYTES - MODULUS_BYTES;
-              let mut i = 0;
-              while i < repr.len() {
-                expanded_repr[start + i] = repr[i];
-                i += 1;
-              }
-              let uint = Underlying::new(&UnderlyingUint::from_be_slice(&expanded_repr));
-              (uint, uint.retrieve().to_be_bytes())
-            } else {
-              let mut i = 0;
-              while i < repr.len() {
-                expanded_repr[i] = repr[i];
-                i += 1;
-              }
-              let uint = Underlying::new(&UnderlyingUint::from_le_slice(&expanded_repr));
-              (uint, uint.retrieve().to_le_bytes())
-            };
-
-            // Ensure the representations match
-            let mut i = 0;
-            while i < expanded_repr.len() {
-              if repr.as_slice()[i] != expanded_repr[i] {
-                return None;
-              }
-              i += 1;
-            }
-
-            Some(Self(uint))
-          }
-        }
-        impl From<u8> for $name {
-          fn from(value: u8) -> Self {
-            Self::from(&UnderlyingUint::from(value))
-          }
-        }
-        impl From<u16> for $name {
-          fn from(value: u16) -> Self {
-            Self::from(&UnderlyingUint::from(value))
-          }
-        }
-        impl From<u32> for $name {
-          fn from(value: u32) -> Self {
-            Self::from(&UnderlyingUint::from(value))
-          }
-        }
         impl From<u64> for $name {
           fn from(value: u64) -> Self {
-            Self::from(&UnderlyingUint::from(value))
+            Self(Underlying::new(&UnderlyingUint::from(value)))
           }
         }
 
@@ -283,21 +169,86 @@ macro_rules! odd_prime_field_with_specific_repr {
             bool::from(self.ct_eq(other))
           }
         }
+        impl Eq for $name {}
 
         impl ConditionallySelectable for $name {
           fn conditional_select(a: &Self, b: &Self, choice: Choice) -> Self {
             Self(<_>::ct_select(&a.0, &b.0, choice.into()))
           }
         }
-        impl ConditionallyNegatable for $name {
-          fn conditional_negate(&mut self, negate: Choice) {
-            self.0 = <_>::ct_select(&self.0, &-self.0, negate.into());
-          }
-        }
 
         impl Zeroize for $name {
           fn zeroize(&mut self) {
             self.0.zeroize();
+          }
+        }
+
+        impl Add for $name {
+          type Output = Self;
+          fn add(self, other: Self) -> Self {
+            Self(self.0 + other.0)
+          }
+        }
+        impl AddAssign for $name {
+          fn add_assign(&mut self, other: Self) {
+            self.0 += other.0;
+          }
+        }
+        impl<'a> Add<&'a Self> for $name {
+          type Output = Self;
+          fn add(self, other: &'a Self) -> Self {
+            Self(self.0 + &other.0)
+          }
+        }
+        impl<'a> AddAssign<&'a Self> for $name {
+          fn add_assign(&mut self, other: &'a Self) {
+            self.0 += &other.0;
+          }
+        }
+
+        impl Sub for $name {
+          type Output = Self;
+          fn sub(self, other: Self) -> Self {
+            Self(self.0 - other.0)
+          }
+        }
+        impl SubAssign for $name {
+          fn sub_assign(&mut self, other: Self) {
+            self.0 -= other.0;
+          }
+        }
+        impl<'a> Sub<&'a Self> for $name {
+          type Output = Self;
+          fn sub(self, other: &'a Self) -> Self {
+            Self(self.0 - &other.0)
+          }
+        }
+        impl<'a> SubAssign<&'a Self> for $name {
+          fn sub_assign(&mut self, other: &'a Self) {
+            self.0 -= &other.0;
+          }
+        }
+
+        impl Mul for $name {
+          type Output = Self;
+          fn mul(self, other: Self) -> Self {
+            Self(self.0 * other.0)
+          }
+        }
+        impl MulAssign for $name {
+          fn mul_assign(&mut self, other: Self) {
+            self.0 *= other.0;
+          }
+        }
+        impl<'a> Mul<&'a Self> for $name {
+          type Output = Self;
+          fn mul(self, other: &'a Self) -> Self {
+            Self(self.0 * &other.0)
+          }
+        }
+        impl<'a> MulAssign<&'a Self> for $name {
+          fn mul_assign(&mut self, other: &'a Self) {
+            self.0 *= &other.0;
           }
         }
 
@@ -308,39 +259,6 @@ macro_rules! odd_prime_field_with_specific_repr {
           }
         }
 
-        impl Add for $name {
-          type Output = Self;
-          fn add(self, other: Self) -> Self {
-            Self(self.0 + other.0)
-          }
-        }
-        impl Sub for $name {
-          type Output = Self;
-          fn sub(self, other: Self) -> Self {
-            Self(self.0 - other.0)
-          }
-        }
-        impl Mul for $name {
-          type Output = Self;
-          fn mul(self, other: Self) -> Self {
-            Self(self.0 * other.0)
-          }
-        }
-        impl AddAssign for $name {
-          fn add_assign(&mut self, other: Self) {
-            self.0 += other.0;
-          }
-        }
-        impl SubAssign for $name {
-          fn sub_assign(&mut self, other: Self) {
-            self.0 -= other.0;
-          }
-        }
-        impl MulAssign for $name {
-          fn mul_assign(&mut self, other: Self) {
-            self.0 *= other.0;
-          }
-        }
         impl Sum for $name {
           fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
             let mut res = Self::ZERO;
@@ -350,38 +268,21 @@ macro_rules! odd_prime_field_with_specific_repr {
             res
           }
         }
-        impl Product for $name {
-          fn product<I: Iterator<Item = Self>>(iter: I) -> Self {
-            let mut res = Self::ONE;
-            for item in iter {
-              res *= item;
-            }
-            res
-          }
-        }
-        impl<'a> Add<&'a Self> for $name {
-          type Output = Self;
-          fn add(self, other: &'a Self) -> Self {
-            Self(self.0 + other.0)
-          }
-        }
-        impl<'a> Sub<&'a Self> for $name {
-          type Output = Self;
-          fn sub(self, other: &'a Self) -> Self {
-            Self(self.0 - other.0)
-          }
-        }
-        impl<'a> Mul<&'a Self> for $name {
-          type Output = Self;
-          fn mul(self, other: &'a Self) -> Self {
-            Self(self.0 * other.0)
-          }
-        }
         impl<'a> Sum<&'a Self> for $name {
           fn sum<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
             let mut res = Self::ZERO;
             for item in iter {
               res += item;
+            }
+            res
+          }
+        }
+
+        impl Product for $name {
+          fn product<I: Iterator<Item = Self>>(iter: I) -> Self {
+            let mut res = Self::ONE;
+            for item in iter {
+              res *= item;
             }
             res
           }
@@ -395,30 +296,114 @@ macro_rules! odd_prime_field_with_specific_repr {
             res
           }
         }
-        impl<'a> AddAssign<&'a Self> for $name {
-          fn add_assign(&mut self, other: &'a Self) {
-            self.0 += other.0;
+
+        impl $name {
+          /// Create a [`$name`] from bytes within a `const` context.
+          ///
+          /// This function executes in variable time. `<$name as PrimeField>::from_repr` SHOULD
+          /// be used instead.
+          pub const fn const_from_repr(value: &[u8; MODULUS_BYTES]) -> Option<Self> {
+            let mut bytes = [0; UnderlyingUint::BYTES];
+            let value = if $big_endian {
+              let start = UnderlyingUint::BYTES - MODULUS_BYTES;
+              let mut i = 0;
+              while i < MODULUS_BYTES {
+                bytes[start + i] = value[i];
+                i += 1;
+              }
+              UnderlyingUint::from_be_slice(&bytes)
+            } else {
+              let mut i = 0;
+              while i < MODULUS_BYTES {
+                bytes[i] = value[i];
+                i += 1;
+              }
+              UnderlyingUint::from_le_slice(&bytes)
+            };
+            let reduced = Underlying::new(&value);
+            if const_equals(reduced.retrieve(), value) {
+              Some(Self(reduced))
+            } else {
+              None
+            }
           }
-        }
-        impl<'a> SubAssign<&'a Self> for $name {
-          fn sub_assign(&mut self, other: &'a Self) {
-            self.0 -= other.0;
-          }
-        }
-        impl<'a> MulAssign<&'a Self> for $name {
-          fn mul_assign(&mut self, other: &'a Self) {
-            self.0 *= other.0;
+
+          /// Create a [`$name`] from a slice of uniform bytes.
+          ///
+          /// This is intended to fulfill implementations of [`prime_field::ff::FromUniformBytes`].
+          /// It interprets the byte slice as the little-endian encoding of an unreduced field
+          /// element.
+          #[expect(clippy::same_name_method)]
+          pub fn from_uniform_slice(mut bytes: &[u8]) -> $name {
+            let mut result = $name::ZERO;
+            let mut scalar = None;
+            while {
+              // Read the next chunk of `bytes` into `this`
+              let mut this = [0u8; UnderlyingUint::BYTES];
+              {
+                let len = bytes.len().min(this.len());
+                this[.. len].copy_from_slice(&bytes[.. len]);
+                // Advance `bytes`
+                bytes = &bytes[len ..];
+              }
+
+              // Convert `this` into a member of the field
+              let this = $name(Underlying::new(&Uint::from_le_slice(&this)));
+
+              // Sum it, as scaled into position
+              result += match scalar {
+                Some(scalar) => scalar * this,
+                None => this,
+              };
+
+              !bytes.is_empty()
+            } {
+              // Advance the scalar by how many bits we consume per iteration
+              const TWO_POW_BITS: $name = $name({
+                let two = Underlying::new(&UnderlyingUint::from_u8(2u8));
+                two.pow(&UnderlyingUint::from_u32(UnderlyingUint::BITS))
+              });
+              match scalar.as_mut() {
+                Some(scalar) => {
+                  *scalar *= TWO_POW_BITS;
+                }
+                None => {
+                  scalar = Some(TWO_POW_BITS);
+                },
+              }
+            }
+            result
           }
         }
 
         impl Field for $name {
           const ZERO: Self = Self(Underlying::ZERO);
           const ONE: Self = Self(Underlying::ONE);
+
           fn random(mut rng: impl RngCore) -> Self {
-            let mut bytes = [0; 2 * MODULUS_BYTES];
+            /// The amount of uniform bytes needed to perform a reduction into the field, with
+            /// statistical security proportional to the computational security of the
+            /// elliptic-curve discrete-log problem for an elliptic curve with this modulus as its
+            /// order.
+            ///
+            /// This does not assume any structure of the modulus itself. Depending on its
+            /// structure, fewer bytes MAY be sufficient to achieve the stated statistical
+            /// security.
+            ///
+            /// This assumes the computational security of the elliptic-discrete log problem is the
+            /// square root of its order.
+            #[expect(clippy::as_conversions)]
+            const WITH_PROPORTIONAL_SECURITY_BYTES: usize = {
+              let modulus_bits = MODULUS.bit_width();
+              let security_level = modulus_bits.div_ceil(2);
+              (modulus_bits + security_level).div_ceil(8) as usize
+            };
+
+            let mut bytes = [0; WITH_PROPORTIONAL_SECURITY_BYTES];
             rng.fill_bytes(&mut bytes);
-            Self::from_uniform_bytes(&bytes)
+            Self::from_uniform_slice(&bytes)
           }
+
           fn square(&self) -> Self {
             Self(self.0.square())
           }
@@ -428,55 +413,61 @@ macro_rules! odd_prime_field_with_specific_repr {
           fn invert(&self) -> CtOption<Self> {
             self.0.invert().map(Self).into()
           }
+
           fn sqrt(&self) -> CtOption<Self> {
-            const THREE_MOD_FOUR: bool = (MODULUS.as_words()[0] % 4) == 3;
-            const ONE_MOD_EIGHT: bool = (MODULUS.as_words()[0] % 8) == 1;
-            const FIVE_MOD_EIGHT: bool = (MODULUS.as_words()[0] % 8) == 5;
+            let sqrt = match const {
+              let modulus_le_bits = MODULUS.as_limbs()[0];
+              (
+                modulus_le_bits.bit_vartime(1),
+                modulus_le_bits.bit_vartime(2)
+              )
+            } {
+              // 3 modulo 4
+              (true, _) => {
+                // `x.pow((p + 1) // 4)`
+                const SQRT_EXP: UnderlyingUint =
+                  MODULUS.shr_vartime(2).wrapping_add(&UnderlyingUint::ONE);
+                Self(self.0.pow(&SQRT_EXP))
+              }
+              // 5 modulo 8
+              (false, true) => {
+                // `y = x.pow((p + 3) // 8)`
+                const SQRT_EXP: UnderlyingUint =
+                  MODULUS.shr_vartime(3).wrapping_add(&UnderlyingUint::ONE);
+                let y = self.0.pow(&SQRT_EXP);
 
-            let mut sqrt = if THREE_MOD_FOUR {
-              const SQRT_EXP: UnderlyingUint =
-                MODULUS.shr_vartime(2).wrapping_add(&UnderlyingUint::ONE);
-              Self(self.0.pow(&SQRT_EXP))
-            } else if ONE_MOD_EIGHT {
-              const TM1D2: UnderlyingUint = (T.wrapping_sub(&UnderlyingUint::ONE)).shr_vartime(1);
-              #[expect(clippy::as_conversions)]
-              const TM1D2_WORDS_LEN: usize = UnderlyingUint::BITS.div_ceil(u64::BITS) as usize;
-              const TM1D2_WORDS: [u64; TM1D2_WORDS_LEN] = uint_to_u64_words(TM1D2);
-
-              const TM1D2_RECONSTRUCTION: UnderlyingUint = u64_words_to_uint(TM1D2_WORDS);
-              const RECONSTRUCTION_EQUALS_VALUE: bool = {
-                let mut i = 0;
-                let mut res = true;
-                while i < TM1D2_WORDS_LEN {
-                  res &= TM1D2_RECONSTRUCTION.as_words()[i] == TM1D2.as_words()[i];
-                  i += 1;
-                }
-                res
-              };
-              #[expect(clippy::as_conversions)]
-              const _ASSERT_RECONSTRUCTION_EQUALS_VALUE:
-                [(); 0 - ((!RECONSTRUCTION_EQUALS_VALUE) as usize)] = [(); _];
-
-              helpers::sqrt_tonelli_shanks::<Self, _>(self, TM1D2_WORDS).unwrap_or(Self::ZERO)
-            } else {
-              const SQRT_EXP: UnderlyingUint = MODULUS.shr_vartime(3);
-              let upsilon = self.double().0.pow(&SQRT_EXP);
-              let i = (upsilon.square() * &self.0).double();
-              Self(upsilon * self.0 * (i - Self::ONE.0))
+                // `y` or `y * 2.pow((p - 1) // 4)`
+                const ALT_SQRT_SCALAR: Underlying =
+                  Underlying::new(&UnderlyingUint::from_u8(2u8)).pow(&MODULUS.shr_vartime(2));
+                Self(<_>::ct_select(&(y * ALT_SQRT_SCALAR), &y, y.square().ct_eq(&self.0)))
+              }
+              // 1 modulo 8
+              (false, false) => {
+                prime_field::ff::helpers::sqrt_tonelli_shanks::<Self, _>(
+                  self,
+                  const {
+                    uint_to_le_u64_words::<
+                      _,
+                      { (UnderlyingUint::BITS.div_ceil(u64::BITS)) as usize }
+                    >(
+                      T.shr_vartime(1)
+                    )
+                  },
+                ).unwrap_or(Self::ZERO)
+              }
             };
 
             // Normalize to the even choice of square root
-            // `let ()` is used to assert how `conditional_negate` operates in-place
-            let () = sqrt.conditional_negate(sqrt.is_odd());
+            let sqrt = <_>::conditional_select(&sqrt, &-sqrt, sqrt.is_odd());
 
             CtOption::new(sqrt, sqrt.square().ct_eq(self).into())
           }
           fn sqrt_ratio(num: &Self, div: &Self) -> (Choice, Self) {
-            helpers::sqrt_ratio_generic(num, div)
+            prime_field::ff::helpers::sqrt_ratio_generic(num, div)
           }
         }
 
-        /// The encoded representation of a `$name`.
+        /// The encoded representation of a `$name`, unless a specific representation was chosen.
         // This is required to be bespoke to satisfy `Default`.
         #[derive(Clone, Copy)]
         #[repr(transparent)]
@@ -500,22 +491,23 @@ macro_rules! odd_prime_field_with_specific_repr {
         impl PrimeField for $name {
           type Repr = $repr;
           const MODULUS: &str = $modulus_as_be_hex;
-          const NUM_BITS: u32 = MODULUS.bits();
+
+          const NUM_BITS: u32 = MODULUS.bit_width();
           const CAPACITY: u32 = Self::NUM_BITS - 1;
-          const TWO_INV: Self =
-            Self(Underlying::new(&UnderlyingUint::from_u8(2)).pow(&MODULUS_MINUS_TWO));
-          const MULTIPLICATIVE_GENERATOR: Self = Self(
-            Underlying::new(
-              &UnderlyingUint::from_be_hex(PADDED_MULTIPLICATIVE_GENERATOR_WITHOUT_PREFIX)
-            )
+
+          const TWO_INV: Self = Self(
+            Underlying::new(&UnderlyingUint::from_u8(2))
+              .invert()
+              .expect_copied("`2` is coprime to an odd moduli")
           );
-          const S: u32 = calculate_S::<_, Params>();
-          const ROOT_OF_UNITY: Self = Self(Self::MULTIPLICATIVE_GENERATOR.0.pow(&T));
-          const ROOT_OF_UNITY_INV: Self = Self(Self::ROOT_OF_UNITY.0.pow(&MODULUS_MINUS_TWO));
-          const DELTA: Self = {
-            let two_to_the_s = UnderlyingUint::ONE.shl_vartime(Self::S);
-            Self(Self::MULTIPLICATIVE_GENERATOR.0.pow(&two_to_the_s))
-          };
+
+          const MULTIPLICATIVE_GENERATOR: Self = Self(MULTIPLICATIVE_GENERATOR);
+          const S: u32 = S;
+          const ROOT_OF_UNITY: Self = Self(ROOT_OF_UNITY);
+          const ROOT_OF_UNITY_INV: Self = Self(
+            ROOT_OF_UNITY.invert().expect_copied("root of unity is coprime to its prime moduli")
+          );
+          const DELTA: Self = Self(DELTA);
 
           fn to_repr(&self) -> Self::Repr {
             let mut res = Self::Repr::default();
@@ -544,6 +536,7 @@ macro_rules! odd_prime_field_with_specific_repr {
             });
             CtOption::new(result, ctutils::CtEq::ct_eq(repr, &result.to_repr().as_ref()).into())
           }
+
           fn is_odd(&self) -> Choice {
             self.0.retrieve().is_odd().into()
           }
@@ -559,45 +552,10 @@ macro_rules! odd_prime_field_with_specific_repr {
           }
         }
 
-        impl FromUniformBytes<{ 2 * MODULUS_BYTES }> for $name {
-          fn from_uniform_bytes(bytes: &[u8; 2 * MODULUS_BYTES]) -> Self {
-            let mut expanded_wide_repr = [0; 2 * UnderlyingUint::BYTES];
-            expanded_wide_repr[.. (2 * MODULUS_BYTES)].copy_from_slice(bytes);
-            let bytes = expanded_wide_repr;
-
-            let lo =
-              Underlying::new(&UnderlyingUint::from_le_slice(&bytes[.. UnderlyingUint::BYTES]));
-            let hi =
-              Underlying::new(&UnderlyingUint::from_le_slice(&bytes[UnderlyingUint::BYTES ..]));
-            const HI: Underlying = {
-              let mut res = Underlying::new(&UnderlyingUint::ONE);
-              let mut i = 0;
-              while i < UnderlyingUint::BITS {
-                res = res.double();
-                i += 1;
-              }
-              res
-            };
-            Self(lo + (hi * HI))
-          }
-        }
-
-        #[expect(clippy::as_conversions)]
-        const BITS_PLUS_SECURITY_LEVEL: usize =
-          (MODULUS.bits() + MODULUS.bits().div_ceil(2)) as usize;
-        const BITS_PLUS_SECURITY_LEVEL_BYTES: usize = BITS_PLUS_SECURITY_LEVEL.div_ceil(8);
-        impl FromUniformBytes<{ BITS_PLUS_SECURITY_LEVEL_BYTES }> for $name {
-          fn from_uniform_bytes(bytes: &[u8; BITS_PLUS_SECURITY_LEVEL_BYTES]) -> Self {
-            let mut larger = [0; 2 * MODULUS_BYTES];
-            larger[.. BITS_PLUS_SECURITY_LEVEL_BYTES].copy_from_slice(bytes);
-            Self::from_uniform_bytes(&larger)
-          }
-        }
-
         #[cfg(feature = "std")]
         #[test]
         fn test() {
-          use prime_field::__prime_field_private::ff_group_tests;
+          use prime_field::private::ff_group_tests;
           use ff_group_tests::prime_field::test_prime_field_bits;
           test_prime_field_bits::<_, $name>(&mut prime_field::rand_core::OsRng);
         }
@@ -608,31 +566,23 @@ macro_rules! odd_prime_field_with_specific_repr {
   };
 }
 
-/// Construct a odd-prime field.
+/// Construct a odd-prime field with a generated choice of representation.
 ///
-/// The length of the `modulus_as_be_hex` string will effect the size of the underlying
-/// representation and the encoding. It MAY have a "0x" prefix, if preferred. It MUST encode an odd
-/// prime number.
-///
-/// `multiplicative_generator_as_be_hex` MAY have a "0x" prefix. It MAY be short and of a length
-/// less than `modulus_as_be_hex`. It MUST meet the requirements as stated in the documentation for
-/// [`ff::PrimeField::MULTIPLICATIVE_GENERATOR`].
-///
-/// `big_endian` controls if the encoded representation will be big-endian or not.
+/// Please see [`odd_prime_field_with_specific_repr`] for the bounds on this.
 #[macro_export]
 macro_rules! odd_prime_field {
   (
     $name: ident,
     $modulus_as_be_hex: expr,
     $multiplicative_generator_as_be_hex: expr,
-    $big_endian: literal
+    $big_endian: literal,
   ) => {
     prime_field::odd_prime_field_with_specific_repr!(
       $name,
       $modulus_as_be_hex,
       $multiplicative_generator_as_be_hex,
       $big_endian,
-      Repr
+      Repr,
     );
   };
 }

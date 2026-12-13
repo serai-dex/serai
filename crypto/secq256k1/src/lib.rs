@@ -6,7 +6,10 @@
 use sha2::digest::array::{typenum::U33, Array};
 use k256::elliptic_curve::{
   subtle::{Choice, CtOption, ConstantTimeEq as _, ConditionallySelectable as _},
-  group::{ff::PrimeField, Group, GroupEncoding},
+  group::{
+    ff::{PrimeField, FromUniformBytes},
+    Group, GroupEncoding,
+  },
   sec1::Tag,
 };
 
@@ -14,8 +17,14 @@ prime_field::odd_prime_field!(
   Scalar,
   "fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f",
   "03",
-  true
+  true,
 );
+
+impl FromUniformBytes<64> for Scalar {
+  fn from_uniform_bytes(bytes: &[u8; 64]) -> Self {
+    Self::from_uniform_slice(bytes.as_slice())
+  }
+}
 
 pub use k256::Scalar as FieldElement;
 
