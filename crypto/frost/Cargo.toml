@@ -32,7 +32,7 @@ hex = { version = "0.4", default-features = false, features = ["alloc"], optiona
 transcript = { package = "flexible-transcript", path = "../transcript", version = "0.3.2", default-features = false, features = ["recommended"] }
 
 dalek-ff-group = { path = "../dalek-ff-group", version = "0.5", default-features = false, features = ["alloc"], optional = true }
-minimal-ed448 = { path = "../ed448", version = "0.4", default-features = false, features = ["alloc"], optional = true }
+minimal-ed448 = { path = "../ed448", version = "0.5", default-features = false, features = ["alloc"], optional = true }
 
 ciphersuite = { path = "../ciphersuite", version = "0.4.1", default-features = false, features = ["alloc"] }
 sha2 = { version = "0.10", default-features = false, optional = true }

@@ -1,6 +1,7 @@
-pub use ciphersuite::{digest::Digest, group::GroupEncoding, FromUniformBytes, WithPreferredHash};
-use minimal_ed448::Scalar;
-pub use minimal_ed448::Point as Ed448;
+pub use ciphersuite::{
+  digest::Digest, group::GroupEncoding, FromUniformBytes, WrappedGroup, WithPreferredHash,
+};
+pub use minimal_ed448::Ed448;
 
 use crate::{curve::Curve, algorithm::Hram};
 
@@ -22,7 +23,7 @@ impl Curve for Ed448 {
 pub(crate) struct Irtf8032Ed448Hram;
 impl Irtf8032Ed448Hram {
   #[expect(non_snake_case)]
-  pub(crate) fn hram(context: &[u8], R: &Ed448, A: &Ed448, m: &[u8]) -> Scalar {
+  pub(crate) fn hram(context: &[u8], R: &Ed448, A: &Ed448, m: &[u8]) -> <Ed448 as WrappedGroup>::F {
     let mut digest = <Ed448 as WithPreferredHash>::H::new();
     digest.update(b"SigEd448");
     digest.update([0, u8::try_from(context.len()).unwrap()]);
@@ -30,7 +31,7 @@ impl Irtf8032Ed448Hram {
     digest.update(R.to_bytes());
     digest.update(A.to_bytes());
     digest.update(m);
-    Scalar::from_uniform_bytes(&digest.finalize().into())
+    <Ed448 as WrappedGroup>::F::from_uniform_bytes(&digest.finalize().into())
   }
 }
 
@@ -39,7 +40,7 @@ impl Irtf8032Ed448Hram {
 pub struct IrtfEd448Hram;
 impl Hram<Ed448> for IrtfEd448Hram {
   #[expect(non_snake_case)]
-  fn hram(R: &Ed448, A: &Ed448, m: &[u8]) -> Scalar {
+  fn hram(R: &Ed448, A: &Ed448, m: &[u8]) -> <Ed448 as WrappedGroup>::F {
     Irtf8032Ed448Hram::hram(&[], R, A, m)
   }
 }

@@ -4472,7 +4472,7 @@ dependencies = [
 
 [[package]]
 name = "minimal-ed448"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "ciphersuite 0.4.2",
  "crypto-bigint 0.7.12",
