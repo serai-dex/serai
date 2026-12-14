@@ -1,4 +1,9 @@
-use core::{hint::black_box, borrow::Borrow, ops::*, iter::Sum};
+use core::{
+  hint::black_box,
+  borrow::Borrow,
+  ops::{Add, AddAssign, Sub, SubAssign, Mul, MulAssign, Neg, DerefMut as _},
+  iter::Sum,
+};
 
 use subtle::{Choice, CtOption, ConstantTimeEq, ConditionallySelectable, ConditionallyNegatable};
 use zeroize::{Zeroize as _, DefaultIsZeroes};
@@ -57,9 +62,10 @@ impl<C: ShortWeierstrass> Eq for Projective<C> {}
 impl<C: ShortWeierstrass> ConditionallySelectable for Projective<C> {
   #[expect(clippy::many_single_char_names)]
   fn conditional_select(a: &Self, b: &Self, choice: Choice) -> Self {
-    let x = C::FieldElement::conditional_select(&a.x, &b.x, choice);
-    let y = C::FieldElement::conditional_select(&a.y, &b.y, choice);
-    let z = C::FieldElement::conditional_select(&a.z, &b.z, choice);
+    let Self { x, y, z } = a;
+    let x = C::FieldElement::conditional_select(x, &b.x, choice);
+    let y = C::FieldElement::conditional_select(y, &b.y, choice);
+    let z = C::FieldElement::conditional_select(z, &b.z, choice);
     Projective { x, y, z }
   }
 }
@@ -79,43 +85,63 @@ impl<C: ShortWeierstrass> ConditionallyNegatable for Projective<C> {
 }
 
 impl<C: ShortWeierstrass> Projective<C> {
-  // add-1998-cmo-2
-  fn add_if_composite_order(self, other: Self) -> Self {
-    let Self { x: X1, y: Y1, z: Z1 } = self;
-    let Self { x: X2, y: Y2, z: Z2 } = other;
+  /// Mixed addition of two points.
+  ///
+  /// The points each must not be the identity point and must have distinct `x` coordinates.
+  ///
+  /// This returns a `Choice` of if both points were not the identity _and_ shared an `x`
+  /// coordinate, and a `CtOption` of the result of the mixed addition. The result may have an
+  /// off-curve value if invalid.
+  fn mixed_addition(self, other: Self) -> (Choice, CtOption<Self>) {
+    // https://www.hyperelliptic.org/EFD/g1p/auto-shortw-projective.html#addition-add-1998-cmo-2
+    let result = {
+      let Self { x: X1, y: Y1, z: Z1 } = self;
+      let Self { x: X2, y: Y2, z: Z2 } = other;
 
-    let Y1Z2 = Y1 * Z2;
-    let X1Z2 = X1 * Z2;
-    let Z1Z2 = Z1 * Z2;
-    let u = (Y2 * Z1) - Y1Z2;
-    let uu = u.square();
-    let v = (X2 * Z1) - X1Z2;
-    let vv = v.square();
-    let vvv = v * vv;
-    let R = vv * X1Z2;
-    let A = (uu * Z1Z2) - vvv - R.double();
-    let X3 = v * A;
-    let Y3 = (u * (R - A)) - (vvv * Y1Z2);
-    let Z3 = vvv * Z1Z2;
+      let Y1Z2 = Y1 * Z2;
+      let X1Z2 = X1 * Z2;
+      let Z1Z2 = Z1 * Z2;
+      let u = (Y2 * Z1) - Y1Z2;
+      let uu = u.square();
+      let v = (X2 * Z1) - X1Z2;
+      let vv = v.square();
+      let vvv = v * vv;
+      let R = vv * X1Z2;
+      let A = (uu * Z1Z2) - vvv - R.double();
+      let X3 = v * A;
+      let Y3 = (u * (R - A)) - (vvv * Y1Z2);
+      let Z3 = vvv * Z1Z2;
 
-    let res = Self { x: X3, y: Y3, z: Z3 };
+      Self { x: X3, y: Y3, z: Z3 }
+    };
 
     let same_x_coordinate = (self.x * other.z).ct_eq(&(other.x * self.z));
-    let same_y_coordinate = (self.y * other.z).ct_eq(&(other.y * self.z));
-    let res = <_>::conditional_select(
-      &res,
-      &Self::IDENTITY,
-      (self.is_identity_internal() & other.is_identity_internal()) |
-        (same_x_coordinate & (!same_y_coordinate)),
-    );
-    let res =
-      <_>::conditional_select(&res, &self.double_internal(), same_x_coordinate & same_y_coordinate);
-    let res = <_>::conditional_select(&res, &other, self.is_identity_internal());
-    <_>::conditional_select(&res, &self, other.is_identity_internal())
+    let either_is_identity = self.z.is_zero() | other.z.is_zero();
+    (
+      same_x_coordinate & (!either_is_identity),
+      CtOption::new(result, !(same_x_coordinate | either_is_identity)),
+    )
   }
 
-  // add-2015-rcb
-  fn add_if_prime_order(self, other: Self) -> Self {
+  fn complete_addition_if_composite_order(self, other: Self) -> Self {
+    let result = {
+      let (not_mixed_but_addition, mixed_addition) = self.mixed_addition(other);
+
+      let same_y_coordinate = (self.y * other.z).ct_eq(&(other.y * self.z));
+      let double = self
+        .double_if_not_identity()
+        .and_then(|double| CtOption::new(double, not_mixed_but_addition & same_y_coordinate));
+      let additive_inverses =
+        CtOption::new(Self::IDENTITY, not_mixed_but_addition & (!same_y_coordinate));
+
+      mixed_addition.or_else(|| double).or_else(|| additive_inverses)
+    };
+
+    result.unwrap_or(<_>::conditional_select(&self, &other, self.z.is_zero()))
+  }
+
+  // https://www.hyperelliptic.org/EFD/g1p/auto-shortw-projective.html#addition-add-2015-rcb
+  fn complete_addition_if_prime_order(self, other: Self) -> Self {
     let b3 = C::B + C::B + C::B;
 
     let X1 = self.x;
@@ -173,23 +199,11 @@ impl<C: ShortWeierstrass> Projective<C> {
 impl<C: ShortWeierstrass> Add for Projective<C> {
   type Output = Self;
   fn add(self, other: Self) -> Self {
-    if C::PRIME_ORDER { self.add_if_prime_order(other) } else { self.add_if_composite_order(other) }
-  }
-}
-impl<C: ShortWeierstrass> Sub for Projective<C> {
-  type Output = Self;
-  fn sub(self, p2: Self) -> Self {
-    self + -p2
-  }
-}
-impl<C: ShortWeierstrass> AddAssign for Projective<C> {
-  fn add_assign(&mut self, p2: Self) {
-    *self = *self + p2;
-  }
-}
-impl<C: ShortWeierstrass> SubAssign for Projective<C> {
-  fn sub_assign(&mut self, p2: Self) {
-    *self = *self - p2;
+    if C::PRIME_ORDER {
+      self.complete_addition_if_prime_order(other)
+    } else {
+      self.complete_addition_if_composite_order(other)
+    }
   }
 }
 impl<C: ShortWeierstrass> Add<&Self> for Projective<C> {
@@ -198,15 +212,32 @@ impl<C: ShortWeierstrass> Add<&Self> for Projective<C> {
     self + *p2
   }
 }
+impl<C: ShortWeierstrass> AddAssign for Projective<C> {
+  fn add_assign(&mut self, p2: Self) {
+    *self = *self + p2;
+  }
+}
+impl<C: ShortWeierstrass> AddAssign<&Self> for Projective<C> {
+  fn add_assign(&mut self, p2: &Self) {
+    *self = *self + p2;
+  }
+}
+
+impl<C: ShortWeierstrass> Sub for Projective<C> {
+  type Output = Self;
+  fn sub(self, p2: Self) -> Self {
+    self + -p2
+  }
+}
 impl<C: ShortWeierstrass> Sub<&Self> for Projective<C> {
   type Output = Self;
   fn sub(self, p2: &Self) -> Self {
     self - *p2
   }
 }
-impl<C: ShortWeierstrass> AddAssign<&Self> for Projective<C> {
-  fn add_assign(&mut self, p2: &Self) {
-    *self = *self + p2;
+impl<C: ShortWeierstrass> SubAssign for Projective<C> {
+  fn sub_assign(&mut self, p2: Self) {
+    *self = *self - p2;
   }
 }
 impl<C: ShortWeierstrass> SubAssign<&Self> for Projective<C> {
@@ -216,23 +247,26 @@ impl<C: ShortWeierstrass> SubAssign<&Self> for Projective<C> {
 }
 
 impl<C: ShortWeierstrass> Projective<C> {
-  /// The additive identity, or point at infinity.
+  /// The additive identity (the point at infinity).
+  ///
+  /// This is internally represented with the projective coordinates `(0 : 1 : 0)`, as specified by
+  /// "Complete addition formulas for prime order elliptic curves" by Joost Renes, Craig Costello,
+  /// and Lejla Batina. When the 'RCB' formulae are not in use, the only guarantee made about the
+  /// representation of its identity is its use of `z = 0`.
   pub const IDENTITY: Self =
     Projective { x: C::FieldElement::ZERO, y: C::FieldElement::ONE, z: C::FieldElement::ZERO };
-  /// A generator of this elliptic curve.
+  /// A generator of this elliptic curve's largest odd-prime-order subgroup.
   pub const GENERATOR: Self =
     Projective { x: C::GENERATOR.x, y: C::GENERATOR.y, z: C::FieldElement::ONE };
 
-  fn is_identity_internal(&self) -> Choice {
-    self.z.ct_eq(&C::FieldElement::ZERO)
-  }
-
-  // dbl-1998-cmo-2
-  fn double_internal(&self) -> Self {
+  // https://www.hyperelliptic.org/EFD/g1p/auto-shortw-projective.html#doubling-dbl-1998-cmo-2
+  fn double_if_not_identity(&self) -> CtOption<Self> {
     let Self { x: X1, y: Y1, z: Z1 } = *self;
 
-    let X1X1 = X1.square();
-    let w = (C::A * Z1.square()) + X1X1.double() + X1X1;
+    let w = (C::A * Z1.square()) + {
+      let X1X1 = X1.square();
+      X1X1.double() + X1X1
+    };
     let s = Y1 * Z1;
     let ss = s.square();
     let sss = s * ss;
@@ -244,8 +278,7 @@ impl<C: ShortWeierstrass> Projective<C> {
     let Y3 = w * (B4 - h) - R.square().double().double().double();
     let Z3 = sss.double().double().double();
 
-    let res = Self { x: X3, y: Y3, z: Z3 };
-    <_>::conditional_select(&res, &Self::IDENTITY, self.is_identity_internal())
+    CtOption::new(Self { x: X3, y: Y3, z: Z3 }, !self.z.is_zero())
   }
 }
 
@@ -272,49 +305,75 @@ impl<'a, C: ShortWeierstrass> Sum<&'a Self> for Projective<C> {
 impl<C: ShortWeierstrass<Scalar: PrimeFieldBits>, S: Borrow<C::Scalar>> Mul<S> for Projective<C> {
   type Output = Self;
   fn mul(self, scalar: S) -> Self {
-    let mut table = [Self::IDENTITY; 16];
+    const TABLE_POW: u8 = 4;
+    #[expect(clippy::as_conversions)]
+    const TABLE_LEN: usize = 2usize.pow(TABLE_POW as u32);
+
+    let mut table = [Self::IDENTITY; TABLE_LEN];
     table[1] = self;
-    for i in 2 .. 16 {
-      table[i] = table[i - 1] + self;
+    for i in 2 .. TABLE_LEN {
+      table[i] = if (i % 2) == 0 { table[i / 2].double() } else { table[i - 1] + self };
     }
 
-    let mut res = Self::identity();
+    let add_term = |bits: &usize, result: &mut _| {
+      let mut term = table[0];
+      for (j, candidate) in table[1 ..].iter().enumerate() {
+        let j = j + 1;
+        term = Self::conditional_select(&term, candidate, bits.ct_eq(&j));
+      }
+      match result {
+        Some(result) => *result += term,
+        None => *result = Some(term),
+      }
+    };
+
+    let mut le_bits = scalar.borrow().to_le_bits();
+    let be_bits = {
+      let le_bits = le_bits.iter_mut();
+      #[expect(clippy::as_conversions, clippy::cast_possible_truncation)]
+      let used_bits = const {
+        let bits_usize = C::Scalar::NUM_BITS as usize;
+        assert!(C::Scalar::NUM_BITS == (bits_usize as u32));
+        bits_usize
+      };
+      let unused_bits = le_bits.len() - used_bits;
+      le_bits.rev().skip(unused_bits)
+    };
+
+    let mut result: Option<Self> = None;
     let mut bits = 0;
-    for (i, mut bit) in scalar.borrow().to_le_bits().iter_mut().rev().enumerate() {
-      fn u8_from_bool(bit_ref: &mut bool) -> u8 {
-        let bit_ref = black_box(bit_ref);
-
-        let mut bit = black_box(*bit_ref);
-        let res = black_box(u8::from(bit));
-        bit.zeroize();
-        debug_assert!(bool::from((res | 1).ct_eq(&1)));
-
-        bit_ref.zeroize();
-        res
+    let mut bit = 0;
+    let mut accumulated = 0usize;
+    for mut bit_ref in be_bits {
+      if let Some(result) = &mut result {
+        *result = result.double();
       }
 
+      #[expect(clippy::inline_always)]
+      #[inline(always)]
+      fn usize_from_bool(bit_ref: &mut bool) -> usize {
+        let bit_ref = black_box(bit_ref);
+        let result = usize::from(*bit_ref);
+        bit_ref.zeroize();
+        result
+      }
       bits <<= 1;
-      let mut bit = u8_from_bool(bit.deref_mut());
+      bit = usize_from_bool(bit_ref.deref_mut());
       bits |= bit;
-      bit.zeroize();
+      accumulated += 1;
 
-      if ((i + 1) % 4) == 0 {
-        if i != 3 {
-          for _ in 0 .. 4 {
-            res = res.double();
-          }
-        }
-
-        let mut term = table[0];
-        for (j, candidate) in table[1 ..].iter().enumerate() {
-          let j = j + 1;
-          term = Self::conditional_select(&term, candidate, usize::from(bits).ct_eq(&j));
-        }
-        res += term;
+      if (accumulated % usize::from(TABLE_POW)) == 0 {
+        add_term(&bits, &mut result);
         bits = 0;
       }
     }
-    res
+    if (accumulated % usize::from(TABLE_POW)) != 0 {
+      add_term(&bits, &mut result);
+    }
+    bits.zeroize();
+    bit.zeroize();
+
+    result.unwrap_or(Self::IDENTITY)
   }
 }
 impl<C: ShortWeierstrass<Scalar: PrimeFieldBits>, S: Borrow<C::Scalar>> MulAssign<S>
@@ -336,37 +395,31 @@ impl<C: ShortWeierstrass<Scalar: PrimeFieldBits>> Group for Projective<C> {
     C::GENERATOR.into()
   }
   fn is_identity(&self) -> Choice {
-    self.is_identity_internal()
+    self.z.ct_eq(&C::FieldElement::ZERO)
   }
   fn double(&self) -> Self {
-    self.double_internal()
+    self.double_if_not_identity().unwrap_or(Self::IDENTITY)
   }
 }
 
 impl<C: ShortWeierstrass> GroupEncoding for Projective<C> {
   type Repr = C::Repr;
+
   fn from_bytes(bytes: &C::Repr) -> CtOption<Self> {
-    // If this point is the identity point
-    let identity = bytes.as_ref().ct_eq(C::IDENTITY.as_ref());
+    let identity = CtOption::new(Projective::IDENTITY, bytes.as_ref().ct_eq(C::IDENTITY.as_ref()));
 
-    let (x, odd_y) = C::decode_compressed(bytes);
+    let result = identity.or_else(|| {
+      let (x, odd_y) = C::decode_compressed(bytes);
+      C::FieldElement::from_repr(x).and_then(|x| Affine::decompress(x, odd_y).map(Projective::from))
+    });
 
-    let result = C::FieldElement::from_repr(x)
-      .and_then(|x| Affine::decompress(x, odd_y).map(Projective::from));
-    // Set the identity, if the identity
-    let identity = CtOption::new(Projective::IDENTITY, identity);
-    let result = result.or_else(|| identity);
-
-    let mut result_is_valid = result.is_some();
-    let result = result.unwrap_or(Projective::IDENTITY);
-    // Constrain points to the prime-order subgroup
-    result_is_valid &= !C::has_torsion_element(result);
-
-    CtOption::new(result, result_is_valid)
+    // Constrain points to the largest odd-prime-order subgroup
+    result.and_then(|result| CtOption::new(result, !C::has_torsion_element(result)))
   }
   fn from_bytes_unchecked(bytes: &C::Repr) -> CtOption<Self> {
     Self::from_bytes(bytes)
   }
+
   fn to_bytes(&self) -> C::Repr {
     let affine_on_curve = Affine::try_from(self);
     let identity = affine_on_curve.is_none();
@@ -390,7 +443,7 @@ impl<C: ShortWeierstrass> GroupEncoding for Projective<C> {
   }
 }
 
-/// We implement `PrimeGroup` due to constraining to a prime-order subgroup
+/// We implement `PrimeGroup` due to constraining to the largest odd-prime-order subgroup
 impl<C: ShortWeierstrass<Scalar: PrimeFieldBits>> PrimeGroup for Projective<C> {}
 
 #[cfg(feature = "alloc")]

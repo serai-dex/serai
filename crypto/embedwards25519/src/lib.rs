@@ -30,7 +30,13 @@ impl FromUniformBytes<64> for Scalar {
 #[derive(Clone, Copy, Debug)]
 pub struct Embedwards25519;
 
+const GENERATOR_X: FieldElement = FieldElement::ONE;
 #[expect(deprecated)] // No other way to construct arbitrary `FieldElement` at compile-time :/
+const GENERATOR_Y: FieldElement = FieldElement::from_bits(hex_literal::hex!(
+  "2e4118080a484a3dfbafe2199a0e36b7193581d676c0dadfa376b0265616020c"
+));
+
+#[expect(deprecated)] // `FieldElement::from_bits` again
 impl ShortWeierstrass for Embedwards25519 {
   type FieldElement = FieldElement;
   const A: FieldElement = FieldElement::from_bits(hex_literal::hex!(
@@ -40,12 +46,8 @@ impl ShortWeierstrass for Embedwards25519 {
     "5f07603a853f20370b682036210d463e64903a23ea669d07ca26cfc13f594209"
   ));
   const PRIME_ORDER: bool = true;
-  const GENERATOR: Affine<Self> = Affine::from_xy_unchecked(
-    FieldElement::ONE,
-    FieldElement::from_bits(hex_literal::hex!(
-      "2e4118080a484a3dfbafe2199a0e36b7193581d676c0dadfa376b0265616020c"
-    )),
-  );
+  // SAFETY: These are constants checked to be on-curve
+  const GENERATOR: Affine<Self> = unsafe { Affine::from_xy_unchecked(GENERATOR_X, GENERATOR_Y) };
   type Scalar = Scalar;
 
   type Repr = [u8; 32];
@@ -109,8 +111,9 @@ impl generalized_bulletproofs_ec_gadgets::DiscreteLogParameter for Embedwards255
 }
 
 #[test]
-fn test_curve() {
-  ff_group_tests::group::test_prime_group_bits::<_, Point>(&mut rand_core::OsRng);
+fn generator_is_on_curve() {
+  let point = Affine::<Embedwards25519>::decompress(GENERATOR_X, GENERATOR_Y.is_odd()).unwrap();
+  assert_eq!(point.coordinates(), (GENERATOR_X, GENERATOR_Y));
 }
 
 #[test]
@@ -129,6 +132,11 @@ fn zero_x_is_off_curve() {
   assert!(bool::from(
     Affine::<Embedwards25519>::decompress(FieldElement::ZERO, 1.into()).is_none()
   ));
+}
+
+#[test]
+fn test_curve() {
+  ff_group_tests::group::test_prime_group_bits::<_, Point>(&mut rand_core::OsRng);
 }
 
 // Checks random won't infinitely loop

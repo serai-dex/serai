@@ -1,4 +1,4 @@
-use core::ops::*;
+use core::ops::Neg;
 
 use subtle::{Choice, CtOption, ConstantTimeEq, ConditionallySelectable, ConditionallyNegatable};
 use zeroize::DefaultIsZeroes;
@@ -30,11 +30,11 @@ impl<C: ShortWeierstrass> Affine<C> {
   pub fn try_from(projective: &Projective<C>) -> CtOption<Self> {
     let z_inv = projective.z.invert().unwrap_or(C::FieldElement::ZERO);
     let if_non_identity = Self { x: projective.x * z_inv, y: projective.y * z_inv };
-    let identity = z_inv.ct_eq(&C::FieldElement::ZERO);
+    let is_identity = projective.z.ct_eq(&C::FieldElement::ZERO);
     // If this isn't a valid affine point, switch to a valid affine point
-    let value = <_>::conditional_select(&if_non_identity, &C::GENERATOR, identity);
+    let value = <_>::conditional_select(&if_non_identity, &C::GENERATOR, is_identity);
     // This is valid if the projective point wasn't the identity
-    CtOption::new(value, !identity)
+    CtOption::new(value, !is_identity)
   }
 }
 
@@ -59,8 +59,9 @@ impl<C: ShortWeierstrass> Eq for Affine<C> {}
 
 impl<C: ShortWeierstrass> ConditionallySelectable for Affine<C> {
   fn conditional_select(a: &Self, b: &Self, choice: Choice) -> Self {
-    let x = C::FieldElement::conditional_select(&a.x, &b.x, choice);
-    let y = C::FieldElement::conditional_select(&a.y, &b.y, choice);
+    let Self { x, y } = a;
+    let x = C::FieldElement::conditional_select(x, &b.x, choice);
+    let y = C::FieldElement::conditional_select(y, &b.y, choice);
     Affine { x, y }
   }
 }
@@ -82,10 +83,11 @@ impl<C: ShortWeierstrass> ConditionallyNegatable for Affine<C> {
 impl<C: ShortWeierstrass> Affine<C> {
   /// Create an affine point from `x, y` coordinates, without performing any checks.
   ///
-  /// This should NOT be used. It is solely intended for trusted data at compile-time. It MUST NOT
-  /// be used with any untrusted/unvalidated data. Providing any point not within the largest
-  /// prime-order subgroup has completely undefined behavior.
-  pub const fn from_xy_unchecked(x: C::FieldElement, y: C::FieldElement) -> Self {
+  /// # Safety
+  ///
+  /// These coordinates MUST describe an on-curve non-identity point within the largest odd-prime
+  /// subgroup. This function is solely intended for compile-time use.
+  pub const unsafe fn from_xy_unchecked(x: C::FieldElement, y: C::FieldElement) -> Self {
     Self { x, y }
   }
 

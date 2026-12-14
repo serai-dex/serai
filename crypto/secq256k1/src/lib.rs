@@ -34,6 +34,28 @@ use short_weierstrass::{ShortWeierstrass, Affine, Projective};
 #[derive(Clone, Copy, Debug)]
 pub struct Secq256k1;
 
+const GENERATOR_X: FieldElement = FieldElement::ONE;
+const GENERATOR_Y_BE: &[u8] =
+  &hex_literal::hex!("0c7c97045a2074634909abdf82c9bd0248916189041f2af0c1b800d1ffc278c0");
+const GENERATOR_Y: FieldElement = {
+  let mut res = FieldElement::ZERO;
+  let mut i = 0;
+  while i < 32 {
+    let mut j = 0;
+    while j < 8 {
+      // Shift over the existing result
+      res = res.add(&res);
+      // Add this bit, if set
+      if ((GENERATOR_Y_BE[i] >> (8 - 1 - j)) & 1) == 1 {
+        res = res.add(&FieldElement::ONE);
+      }
+      j += 1;
+    }
+    i += 1;
+  }
+  res
+};
+
 impl ShortWeierstrass for Secq256k1 {
   type FieldElement = FieldElement;
   const A: FieldElement = FieldElement::ZERO;
@@ -44,26 +66,8 @@ impl ShortWeierstrass for Secq256k1 {
     six.add(&FieldElement::ONE)
   };
   const PRIME_ORDER: bool = true;
-  const GENERATOR: Affine<Self> = Affine::from_xy_unchecked(FieldElement::ONE, {
-    let y_be =
-      hex_literal::hex!("0c7c97045a2074634909abdf82c9bd0248916189041f2af0c1b800d1ffc278c0");
-    let mut res = FieldElement::ZERO;
-    let mut i = 0;
-    while i < 32 {
-      let mut j = 0;
-      while j < 8 {
-        // Shift over the existing result
-        res = res.add(&res);
-        // Add this bit, if set
-        if ((y_be[i] >> (8 - 1 - j)) & 1) == 1 {
-          res = res.add(&FieldElement::ONE);
-        }
-        j += 1;
-      }
-      i += 1;
-    }
-    res
-  });
+  // SAFETY: These are constants checked to be on-curve
+  const GENERATOR: Affine<Self> = unsafe { Affine::from_xy_unchecked(GENERATOR_X, GENERATOR_Y) };
   type Scalar = Scalar;
 
   type Repr = Array<u8, U33>;
@@ -93,8 +97,8 @@ impl ShortWeierstrass for Secq256k1 {
     );
     let invalid = !bytes[0].ct_eq(&expected_tag);
 
-    // Copy the alleged `x` coordinate, overwriting with `0xffffff...` if the sign byte was
-    // malleated (causing the `x` coordinate to be invalid)
+    // Copy the alleged `x` coordinate, overwriting with `0xffffff...` if the tag was malleated
+    // (causing the `x` coordinate to be invalid)
     let mut x = <Self::FieldElement as PrimeField>::Repr::default();
     {
       let x: &mut [u8] = x.as_mut();
@@ -141,8 +145,10 @@ impl generalized_bulletproofs_ec_gadgets::DiscreteLogParameter for Secq256k1 {
 }
 
 #[test]
-fn test_curve() {
-  ff_group_tests::group::test_prime_group_bits::<_, Point>(&mut rand_core::OsRng);
+fn generator_is_on_curve() {
+  let point = Affine::<Secq256k1>::decompress(GENERATOR_X, GENERATOR_Y.is_odd()).unwrap();
+  assert_eq!(point.coordinates(), (GENERATOR_X, GENERATOR_Y));
+  assert_eq!(GENERATOR_Y.to_repr().as_slice(), GENERATOR_Y_BE);
 }
 
 #[test]
@@ -160,6 +166,11 @@ fn generator() {
 #[test]
 fn zero_x_is_off_curve() {
   assert!(bool::from(Affine::<Secq256k1>::decompress(FieldElement::ZERO, 1.into()).is_none()));
+}
+
+#[test]
+fn test_curve() {
+  ff_group_tests::group::test_prime_group_bits::<_, Point>(&mut rand_core::OsRng);
 }
 
 // Checks random won't infinitely loop
