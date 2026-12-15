@@ -26,12 +26,12 @@ use crate::{DAI, transaction::Action, rpc::Rpc};
 // The maximum amount of gas for a batch.
 #[expect(clippy::as_conversions)]
 const BATCH_GAS_LIMIT: u64 = {
-  use revm_primitives::eip7825::TX_GAS_LIMIT_CAP;
+  use alloy_eips::eip7825::MAX_TX_GAS_LIMIT_OSAKA;
   const BATCH_GAS_SAFETY_FACTOR: u32 = 2;
 
-  let batch_gas_limit = TX_GAS_LIMIT_CAP / (BATCH_GAS_SAFETY_FACTOR as u64);
+  let batch_gas_limit = MAX_TX_GAS_LIMIT_OSAKA / (BATCH_GAS_SAFETY_FACTOR as u64);
   // Confirm the division didn't truncate any values
-  assert!(((BATCH_GAS_SAFETY_FACTOR as u64) * batch_gas_limit) == TX_GAS_LIMIT_CAP);
+  assert!(((BATCH_GAS_SAFETY_FACTOR as u64) * batch_gas_limit) == MAX_TX_GAS_LIMIT_OSAKA);
   /*
     Confirm the gas limit for a batch exceeds the limit for an individual destination.
 

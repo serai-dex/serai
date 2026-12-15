@@ -7579,6 +7579,7 @@ name = "serai-ethereum-processor"
 version = "0.1.0"
 dependencies = [
  "alloy-core",
+ "alloy-eips",
  "alloy-provider",
  "alloy-rlp",
  "alloy-rpc-client",
@@ -7595,7 +7596,6 @@ dependencies = [
  "k256",
  "modular-frost",
  "rand_core 0.6.4",
- "revm-primitives",
  "secq256k1",
  "serai-client-ethereum",
  "serai-db",
