@@ -383,7 +383,7 @@ overflow-checks = false
 # Point to empty crates for crates unused within in our tree
 libp2p-quic = { path = "patches/libp2p-quic" }
 libp2p-dns = { path = "patches/libp2p-dns" }
-# Only needed to build `hickory-proto` for Android
+# Only needed to build `rustls-platform-verifier`, `hickory-proto` for Android
 jni = { path = "patches/jni" }
 # Only needed to build `libp2p-swarm` for WASM
 wasm-bindgen-futures = { path = "patches/wasm-bindgen-futures" }

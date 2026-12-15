@@ -105,13 +105,18 @@ jobs:
       - name: Buld Rust docs
         shell: bash
         run: |
-          cargo fetch
+          # Remove the patch which removes `jni`, as it is needed to build the docs
+          grep -v "jni" ./Cargo.toml > ./Cargo.toml.jni
+          mv ./Cargo.toml.jni ./Cargo.toml
+
           # Handle https://github.com/rust-lang/rust/pull/138907 in dependencies which haven't updated
+          cargo fetch
           sed -i -s s/"doc_auto_cfg"/"doc_cfg"/ $(find ~/.cargo -type f -name "*.rs")
           sed -i -s s/"doc_cfg, doc_cfg"/"doc_cfg"/g $(find ~/.cargo -type f -name "*.rs")
           sed -i -s s/"doc_cfg_hide"/"doc_cfg"/ $(find ~/.cargo -type f -name "*.rs")
           sed -i -s s/"doc_cfg, doc_cfg"/"doc_cfg"/g $(find ~/.cargo -type f -name "*.rs")
           rustup toolchain install "${NIGHTLY_VERSION}" --profile minimal --component rust-src --component rust-docs
+
           RUSTDOCFLAGS="--cfg docsrs -Z unstable-options --document-hidden-items" cargo +"${NIGHTLY_VERSION}" doc --workspace --all-features --document-private-items
 
   deny:
