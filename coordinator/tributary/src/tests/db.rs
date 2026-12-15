@@ -86,7 +86,7 @@ type NoEachFn = fn(usize, &DataSet<[u8; 32]>);
 fn accumulate_to_threshold<D: Borshy, F1, F2>(
   txn: &mut (impl Send + DbTxn),
   set: ExternalValidatorSet,
-  validators: &[SeraiAddress],
+  validators: &HashMap<SeraiAddress, u16>,
   total_weight: u16,
   block_number: u64,
   topic: Topic,
@@ -98,7 +98,9 @@ where
   F2: Fn(usize) -> D,
 {
   let mut result = DataSet::None;
-  for (i, v) in validators.iter().enumerate() {
+  let mut sorted_validators = validators.keys().collect::<Vec<_>>();
+  let () = sorted_validators.sort();
+  for (i, v) in sorted_validators.iter().enumerate() {
     let data = make_data(i);
     result = TributaryDb::accumulate::<D>(
       txn,
@@ -106,10 +108,10 @@ where
       set,
       validators,
       total_weight,
+      **v,
       block_number,
       topic,
-      *v,
-      1,
+      **v,
       &data,
     );
     if let Some(f) = &mut on_each {
@@ -483,12 +485,12 @@ mod tributary_db {
 
     /// Common test setup: random validator set, 3 validators of weight 1, total_weight = 3.
     fn default_accumulate_setup()
-    -> (ExternalValidatorSet, SeraiAddress, Vec<SeraiAddress>, u16, u16) {
+    -> (ExternalValidatorSet, SeraiAddress, HashMap<SeraiAddress, u16>, u16) {
       let set = random_validator_set(&mut OsRng);
-      let (_, _, validators, _, total_weight) = setup_test_validators_and_weights_with_keys();
+      let (_, _, validators, validator_weights, total_weight) =
+        setup_test_validators_and_weights_with_keys();
       let validator = validators[0];
-      let validator_weight = 1;
-      (set, validator, validators, total_weight, validator_weight)
+      (set, validator, validator_weights, total_weight)
     }
 
     mod accumulate_preceding_topic {
@@ -497,8 +499,7 @@ mod tributary_db {
       #[test]
       fn no_preceding_data_slashes_validator() {
         for share_topic in all_share_topics_and_attempts() {
-          let (set, validator, validators, total_weight, validator_weight) =
-            default_accumulate_setup();
+          let (set, validator, validators, total_weight) = default_accumulate_setup();
           let mut db = MemDb::new();
           let mut txn = db.txn();
 
@@ -516,10 +517,10 @@ mod tributary_db {
             set,
             &validators,
             total_weight,
+            validator,
             OsRng.next_u64(),
             share_topic,
             validator,
-            validator_weight,
             &random_bytes(&mut OsRng),
           );
           txn.commit();
@@ -536,8 +537,7 @@ mod tributary_db {
       fn preceding_topic_passes_existence_check() {
         // Different types: stores Preprocess, accumulates Share
         for share_topic in all_share_topics_and_attempts() {
-          let (set, validator, validators, total_weight, validator_weight) =
-            default_accumulate_setup();
+          let (set, validator, validators, total_weight) = default_accumulate_setup();
           let mut db = MemDb::new();
           let mut txn = db.txn();
 
@@ -563,10 +563,10 @@ mod tributary_db {
             set,
             &validators,
             total_weight,
+            validator,
             OsRng.next_u64(),
             share_topic,
             validator,
-            validator_weight,
             &random_bytes(&mut OsRng),
           );
           txn.commit();
@@ -586,8 +586,7 @@ mod tributary_db {
           .into_iter()
           .filter(|t| t.preceding_topic().unwrap().reattempt_topic().is_some())
         {
-          let (set, validator, validators, total_weight, validator_weight) =
-            default_accumulate_setup();
+          let (set, validator, validators, total_weight) = default_accumulate_setup();
 
           let mut db = MemDb::new();
           let mut txn = db.txn();
@@ -618,10 +617,10 @@ mod tributary_db {
             set,
             &validators,
             total_weight,
+            validator,
             OsRng.next_u64(),
             share_topic,
             validator,
-            validator_weight,
             &share_data,
           );
           txn.commit();
@@ -645,8 +644,7 @@ mod tributary_db {
       #[test]
       fn accumulates_to_threshold() {
         for topic in all_preprocess_topics_and_attempts() {
-          let (set, _validator, validators, total_weight, _validator_weight) =
-            default_accumulate_setup();
+          let (set, _validator, validators, total_weight) = default_accumulate_setup();
           let mut db = MemDb::new();
           let block_number = OsRng.next_u64();
 
@@ -682,7 +680,7 @@ mod tributary_db {
 
           let has_reattempt = topic.reattempt_topic().is_some();
 
-          for v in &validators {
+          for v in validators.keys() {
             assert!(!TributaryDb::is_fatally_slashed(&db, set, *v));
             if has_reattempt {
               assert!(
@@ -706,8 +704,8 @@ mod tributary_db {
       #[test]
       fn not_nopd_without_next_attempt_weight() {
         for topic in all_preprocess_topics_and_attempts() {
-          let (set, _validator, validators, total_weight, validator_weight) =
-            default_accumulate_setup();
+          let (set, _validator, validator_weights, total_weight) = default_accumulate_setup();
+          let validators = validator_weights.keys().copied().collect::<Vec<_>>();
 
           let mut db = MemDb::new();
 
@@ -719,19 +717,22 @@ mod tributary_db {
               &mut txn,
               Duration::from_secs(6),
               set,
-              &validators,
+              &validator_weights,
               total_weight,
+              validators[0],
               OsRng.next_u64(),
               unrelated,
               validators[0],
-              validator_weight,
               &random_bytes(&mut OsRng),
             );
             assert!(matches!(result, DataSet::None));
             txn.commit();
           }
 
-          assert_eq!(AccumulatedWeight::get(&db, set, unrelated), Some(validator_weight));
+          assert_eq!(
+            AccumulatedWeight::get(&db, set, unrelated),
+            Some(validator_weights[&validators[0]])
+          );
 
           // Accumulating for our topic proceeds (not NOP'd by unrelated weight)
           let data = random_bytes(&mut OsRng);
@@ -744,12 +745,12 @@ mod tributary_db {
               &mut txn,
               Duration::from_secs(6),
               set,
-              &validators,
+              &validator_weights,
               total_weight,
+              validators[1],
               OsRng.next_u64(),
               topic,
               validators[1],
-              validator_weight,
               &data,
             );
             assert!(matches!(result, DataSet::None), "below threshold (1 of 3)");
@@ -758,7 +759,10 @@ mod tributary_db {
 
           // Data was stored (not NOP'd)
           assert_eq!(Accumulated::<[u8; 32]>::get(&db, set, topic, validators[1]), Some(data));
-          assert_eq!(AccumulatedWeight::get(&db, set, topic), Some(validator_weight));
+          assert_eq!(
+            AccumulatedWeight::get(&db, set, topic),
+            Some(validator_weights[&validators[1]])
+          );
         }
       }
     }
@@ -769,8 +773,7 @@ mod tributary_db {
       #[test]
       fn data_preserved_or_cleaned_up_based_on_reattempt() {
         for topic in all_preprocess_topics_and_attempts() {
-          let (set, _validator, validators, total_weight, _validator_weight) =
-            default_accumulate_setup();
+          let (set, _validator, validators, total_weight) = default_accumulate_setup();
           let mut db = MemDb::new();
           let block_number = 1_000_000u64;
 
@@ -795,9 +798,11 @@ mod tributary_db {
           }
 
           if topic.reattempt_topic().is_some() {
-            for (i, v) in validators.iter().enumerate() {
+            let mut sorted_validators = validators.keys().collect::<Vec<_>>();
+            let () = sorted_validators.sort();
+            for (i, v) in sorted_validators.iter().enumerate() {
               assert_eq!(
-                Accumulated::<[u8; 32]>::get(&db, set, topic, *v),
+                Accumulated::<[u8; 32]>::get(&db, set, topic, **v),
                 Some([u8::try_from(i).unwrap(); 32]),
                 "data should be preserved when reattempt exists: {topic:?}"
               );
@@ -807,7 +812,7 @@ mod tributary_db {
               Reattempt::get(&db, set, block_number).is_none(),
               "no reattempt should be queued: {topic:?}"
             );
-            for v in &validators {
+            for v in validators.keys() {
               assert!(
                 Accumulated::<[u8; 32]>::get(&db, set, topic, *v).is_none(),
                 "data should be cleaned up when no reattempt: {topic:?}"
@@ -821,8 +826,7 @@ mod tributary_db {
       /// at an unreachable block.
       #[test]
       fn reattempt_schedule_panics_on_overflow() {
-        let (set, _validator, validators, total_weight, _validator_weight) =
-          default_accumulate_setup();
+        let (set, _validator, validators, total_weight) = default_accumulate_setup();
 
         // attempt just below u64::MAX so reattempt_topic() returns Some(u64::MAX)
         let topic =
@@ -855,8 +859,7 @@ mod tributary_db {
       #[test]
       fn succeeding_topic_recognized_after_threshold() {
         for topic in all_preprocess_topics_and_attempts() {
-          let (set, _validator, validators, total_weight, _validator_weight) =
-            default_accumulate_setup();
+          let (set, _validator, validators, total_weight) = default_accumulate_setup();
           let mut db = MemDb::new();
 
           let succeeding = topic.succeeding_topic().unwrap();
@@ -900,8 +903,7 @@ mod tributary_db {
       #[should_panic = "accumulate called twice for the same (validator, topic) tuple"]
       fn double_call_before_threshold_panics() {
         let topic = Topic::RemoveParticipant { participant: random_serai_address(&mut OsRng) };
-        let (set, validator, validators, total_weight, validator_weight) =
-          default_accumulate_setup();
+        let (set, validator, validators, total_weight) = default_accumulate_setup();
         let mut db = MemDb::new();
         let mut txn = db.txn();
 
@@ -912,10 +914,10 @@ mod tributary_db {
           set,
           &validators,
           total_weight,
+          validator,
           OsRng.next_u64(),
           topic,
           validator,
-          validator_weight,
           &random_vec_u8(&mut OsRng, 0 ..= 128),
         );
 
@@ -926,10 +928,10 @@ mod tributary_db {
           set,
           &validators,
           total_weight,
+          validator,
           OsRng.next_u64(),
           topic,
           validator,
-          validator_weight,
           &random_vec_u8(&mut OsRng, 0 ..= 128),
         );
       }
@@ -942,8 +944,7 @@ mod tributary_db {
         // DkgConfirmation Preprocess has a reattempt topic, so entries survive post-threshold
         let topic = Topic::DkgConfirmation { attempt: 0, round: SigningProtocolRound::Preprocess };
         assert!(topic.reattempt_topic().is_some());
-        let (set, validator, validators, total_weight, validator_weight) =
-          default_accumulate_setup();
+        let (set, validator, validators, total_weight) = default_accumulate_setup();
         let mut db = MemDb::new();
         let mut txn = db.txn();
         let block_number = OsRng.next_u64();
@@ -968,10 +969,10 @@ mod tributary_db {
           set,
           &validators,
           total_weight,
+          validator,
           block_number,
           topic,
           validator,
-          validator_weight,
           &random_vec_u8(&mut OsRng, 0 ..= 128),
         );
       }
@@ -992,8 +993,7 @@ mod tributary_db {
       fn double_call_after_threshold_without_reattempt_is_nop() {
         // RemoveParticipant has no reattempt, so entries are cleaned up post-threshold
         let topic = Topic::RemoveParticipant { participant: random_serai_address(&mut OsRng) };
-        let (set, validator, validators, total_weight, validator_weight) =
-          default_accumulate_setup();
+        let (set, validator, validators, total_weight) = default_accumulate_setup();
         let mut db = MemDb::new();
         let mut txn = db.txn();
         let block_number = OsRng.next_u64();
@@ -1019,10 +1019,10 @@ mod tributary_db {
           set,
           &validators,
           total_weight,
+          validator,
           block_number,
           topic,
           validator,
-          validator_weight,
           &random_vec_u8(&mut OsRng, 0 ..= 128),
         );
 
@@ -1150,11 +1150,12 @@ mod tributary_db {
             );
           }
 
-          // Accumulated data cleanup depends on whether a reattempt exists.
-          // The cleanup loop only iterates the `validators` slice, so data for a validator
-          // not in the list is never deleted regardless of reattempt status.
+          // Accumulated data cleanup depends on whether a reattempt exists
+          // Additionally, if we should be present but weren't, it's because we were pruned out
           let has_reattempt = topic.reattempt_topic().is_some();
-          if has_reattempt || !validator_in_list {
+          if has_reattempt &&
+            (if validator_in_list { matches!(result, DataSet::Participating(_)) } else { true })
+          {
             assert_eq!(
               Accumulated::<Vec<u8>>::get(db, set, topic, validator),
               Some(data.clone()),
@@ -1191,21 +1192,10 @@ mod tributary_db {
                 // Validator accumulated but isn't in the list, so participated=false
                 assert!(matches!(result, DataSet::None), "Participated + not in list => None");
               }
-              Participating::Everyone => {
-                // Everyone always returns Participating, but the validator's data won't
-                // be in the set (it was only collected from the validators slice)
-                match result {
-                  DataSet::Participating(data_set) => {
-                    assert!(
-                      !data_set.contains_key(&validator),
-                      "validator not in list should not appear in data set"
-                    );
-                  }
-                  DataSet::None => {
-                    panic!("Everyone topics always return Participating");
-                  }
-                }
-              }
+              Participating::Everyone => assert!(
+                matches!(result, DataSet::Participating(_)),
+                "Everyone topics always return Participating"
+              ),
             }
           }
         } else {
@@ -1245,15 +1235,14 @@ mod tributary_db {
             OsRng.fill_bytes(&mut batch_id);
             batch_id
           };
-          let validator_weight = OsRng.gen_range(1u16 .. KeyShares::MAX_PER_SET);
           let block_number = OsRng.gen_range(1u64 .. u64::MAX);
           #[expect(clippy::as_conversions, clippy::cast_possible_truncation)]
           let data = (0 .. OsRng.gen_range(0usize .. 64))
             .map(|_| OsRng.next_u64() as u8)
             .collect::<Vec<_>>();
 
-          let num_validators = OsRng.gen_range(1u16 .. u16::from(u8::MAX));
-          let cur_validator = OsRng.gen_range(0u16 .. u16::from(u8::MAX));
+          let num_validators = OsRng.gen_range(1u16 ..= total_weight);
+          let cur_validator = OsRng.gen_range(0u16 .. total_weight);
           let validator_in_list = (OsRng.next_u64() & 1) == 1;
 
           let topic = match topic_variant % 5 {
@@ -1269,10 +1258,15 @@ mod tributary_db {
           let mut db = MemDb::new();
           let set = random_validator_set(&mut OsRng);
 
-          let validators: Vec<SeraiAddress> =
-            (0 .. num_validators).map(|_i| random_serai_address(&mut OsRng)).collect();
-
-          let validator_weight = validator_weight.min(total_weight).max(1);
+          let validators =
+            (0 .. num_validators).map(|_| random_serai_address(&mut OsRng)).collect::<Vec<_>>();
+          let mut validator_weights =
+            validators.iter().map(|validator| (*validator, 1)).collect::<HashMap<_, _>>();
+          for _ in num_validators .. total_weight {
+            #[expect(clippy::as_conversions, clippy::cast_possible_truncation)]
+            let validator = validators[(OsRng.next_u64() as usize) % validators.len()];
+            *validator_weights.get_mut(&validator).unwrap() += 1;
+          }
 
           let db_clone = db.clone();
           let mut txn = db.txn();
@@ -1289,30 +1283,28 @@ mod tributary_db {
           // not present in the validators slice. This exercises the `participated = false`
           // branch when the threshold is crossed.
           let cur_validator = usize::from(cur_validator) % validators.len();
-          let validator = if validator_in_list {
-            validators[cur_validator]
-          } else {
-            random_serai_address(&mut OsRng)
-          };
+          let cur_validator = validators[cur_validator];
+          let our_validator =
+            if validator_in_list { cur_validator } else { random_serai_address(&mut OsRng) };
 
           if has_preceding_topic_accumulated && let Some(preceding_topic) = topic.preceding_topic()
           {
-            Accumulated::set(&mut txn, set, preceding_topic, validator, &data);
+            Accumulated::set(&mut txn, set, preceding_topic, cur_validator, &data);
           }
 
           let pre_weight = AccumulatedWeight::get(&txn, set, topic);
-          let pre_slashed = TributaryDb::is_fatally_slashed(&txn, set, validator);
+          let pre_slashed = TributaryDb::is_fatally_slashed(&txn, set, cur_validator);
 
           let result = TributaryDb::accumulate::<Vec<u8>>(
             &mut txn,
             Duration::from_secs(6),
             set,
-            &validators,
+            &validator_weights,
             total_weight,
+            our_validator,
             block_number,
             topic,
-            validator,
-            validator_weight,
+            cur_validator,
             &data,
           );
 
@@ -1324,8 +1316,8 @@ mod tributary_db {
             total_weight,
             block_number,
             topic,
-            validator,
-            validator_weight,
+            cur_validator,
+            validator_weights[&cur_validator],
             &data,
             pre_weight,
             pre_slashed,

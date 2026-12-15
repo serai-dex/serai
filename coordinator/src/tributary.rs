@@ -1,4 +1,4 @@
-use core::{future::Future, num::NonZero, time::Duration};
+use core::{ops::Deref as _, num::NonZero, time::Duration};
 use std::{sync::Arc, collections::HashMap};
 
 use zeroize::Zeroizing;
@@ -10,7 +10,10 @@ use tokio::sync::mpsc;
 
 use serai_db::{Transaction as _, Db as DbTrait};
 
-use serai_client_serai::abi::primitives::validator_sets::ExternalValidatorSet;
+#[rustfmt::skip]
+use serai_client_serai::abi::primitives::{
+  address::SeraiAddress, validator_sets::ExternalValidatorSet,
+};
 
 use tributary_framework::{
   transaction::{TransactionError, TransactionKind, Transaction as _},
@@ -542,12 +545,18 @@ pub(crate) fn spawn_tributary<P: P2pSend<Transaction>>(
   );
 
   // Spawn the scan task
+  let our_validator = SeraiAddress((Ristretto::generator() * serai_key.deref()).to_bytes());
   let (scan_tributary_task_def, scan_tributary_task) = Task::new();
   tokio::spawn(
-    ScanTributaryTask::<_>::new(tributary_db.clone(), set.clone(), tributary.clone())
-      // This is the only handle for this TributaryProcessorMessagesTask, so when this task is
-      // dropped, it will be too
-      .continually_run(scan_tributary_task_def, vec![scan_tributary_messages_task]),
+    ScanTributaryTask::<_>::new(
+      tributary_db.clone(),
+      set.clone(),
+      tributary.clone(),
+      our_validator,
+    )
+    // This is the only handle for this TributaryProcessorMessagesTask, so when this task is
+    // dropped, it will be too
+    .continually_run(scan_tributary_task_def, vec![scan_tributary_messages_task]),
   );
 
   // Spawn the add transactions task

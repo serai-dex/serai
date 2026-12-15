@@ -130,9 +130,9 @@ struct ScanBlock<'a, TDT: Send + DbTxn> {
   tributary_block_time: Duration,
   tributary_txn: &'a mut TDT,
   set: &'a NewSetInformation,
-  validators: &'a [SeraiAddress],
+  validators: &'a HashMap<SeraiAddress, u16>,
   total_weight: u16,
-  validator_weights: &'a HashMap<SeraiAddress, u16>,
+  our_validator: SeraiAddress,
 }
 impl<TDT: Send + DbTxn> ScanBlock<'_, TDT> {
   fn potentially_start_cosign(&mut self) {
@@ -196,10 +196,10 @@ impl<TDT: Send + DbTxn> ScanBlock<'_, TDT> {
       self.set.set,
       self.validators,
       self.total_weight,
+      self.our_validator,
       block_number,
       topic,
       signer,
-      self.validator_weights[&signer],
       data,
     ) {
       DataSet::None => None,
@@ -252,7 +252,7 @@ impl<TDT: Send + DbTxn> ScanBlock<'_, TDT> {
         let signer = signer(signed);
 
         // Check the participant voted to be removed actually exists
-        if !self.validators.contains(&participant) {
+        if !self.validators.contains_key(&participant) {
           TributaryDb::fatal_slash(
             self.tributary_txn,
             self.set.set,
@@ -268,10 +268,10 @@ impl<TDT: Send + DbTxn> ScanBlock<'_, TDT> {
           self.set.set,
           self.validators,
           self.total_weight,
+          self.our_validator,
           block_number,
           topic.unwrap(),
           signer,
-          self.validator_weights[&signer],
           &(),
         ) {
           DataSet::None => {}
@@ -415,10 +415,10 @@ impl<TDT: Send + DbTxn> ScanBlock<'_, TDT> {
           self.set.set,
           self.validators,
           self.total_weight,
+          self.our_validator,
           block_number,
           topic.unwrap(),
           signer,
-          self.validator_weights[&signer],
           &slash_points,
         ) {
           DataSet::None => {}
@@ -509,7 +509,7 @@ impl<TDT: Send + DbTxn> ScanBlock<'_, TDT> {
         let topic = topic.unwrap();
         let signer = signer(signed);
 
-        if data.len() != usize::from(self.validator_weights[&signer]) {
+        if data.len() != usize::from(self.validators[&signer]) {
           TributaryDb::fatal_slash(
             self.tributary_txn,
             self.set.set,
@@ -525,10 +525,10 @@ impl<TDT: Send + DbTxn> ScanBlock<'_, TDT> {
           self.set.set,
           self.validators,
           self.total_weight,
+          self.our_validator,
           block_number,
           topic,
           signer,
-          self.validator_weights[&signer],
           &data,
         ) {
           DataSet::None => {}
@@ -593,10 +593,10 @@ impl<TDT: Send + DbTxn> ScanBlock<'_, TDT> {
 pub struct ScanTributaryTask<TD: 'static + Send + Sync + for<'db> Db<Transaction<'db>: Send>> {
   tributary_db: TD,
   set: NewSetInformation,
-  validators: Vec<SeraiAddress>,
+  validators: HashMap<SeraiAddress, u16>,
   total_weight: u16,
-  validator_weights: HashMap<SeraiAddress, u16>,
   tributary: TributaryHandle<TD, Transaction>,
+  our_validator: SeraiAddress,
 }
 
 impl<TD: 'static + Send + Sync + for<'db> Db<Transaction<'db>: Send>> ScanTributaryTask<TD> {
@@ -607,6 +607,7 @@ impl<TD: 'static + Send + Sync + for<'db> Db<Transaction<'db>: Send>> ScanTribut
     tributary_db: TD,
     set: NewSetInformation,
     tributary: TributaryHandle<TD, Transaction>,
+    our_validator: SeraiAddress,
   ) -> Self {
     assert_eq!(
       set.tributary_genesis(),
@@ -614,16 +615,14 @@ impl<TD: 'static + Send + Sync + for<'db> Db<Transaction<'db>: Send>> ScanTribut
       "set information is inconsistent with the tributary"
     );
 
-    let mut validators = Vec::with_capacity(set.validators.len());
     let mut total_weight = 0;
-    let mut validator_weights = HashMap::with_capacity(set.validators.len());
+    let mut validators = HashMap::with_capacity(set.validators.len());
     for (validator, weight) in set.validators.iter().copied() {
-      validators.push(validator);
       total_weight += weight;
-      validator_weights.insert(validator, weight);
+      validators.insert(validator, weight);
     }
 
-    ScanTributaryTask { tributary_db, set, validators, total_weight, validator_weights, tributary }
+    ScanTributaryTask { tributary_db, set, validators, total_weight, tributary, our_validator }
   }
 }
 
@@ -682,7 +681,7 @@ impl<TD: 'static + Send + Sync + for<'db> Db<Transaction<'db>: Send>> Continuall
         // Build a list of each validator's fatal slash status
         let mut was_fatally_slashed = self
           .validators
-          .iter()
+          .keys()
           .map(|validator| {
             (
               *validator,
@@ -700,12 +699,12 @@ impl<TD: 'static + Send + Sync + for<'db> Db<Transaction<'db>: Send>> Continuall
           set: &self.set,
           validators: &self.validators,
           total_weight: self.total_weight,
-          validator_weights: &self.validator_weights,
+          our_validator: self.our_validator,
         })
         .handle_block(block_number, block.slashes(), block.transactions());
 
         // If any validator was fatally slashed within this block, censure them now
-        for validator in &self.validators {
+        for validator in self.validators.keys() {
           let (was_validator, slashed) = was_fatally_slashed.next().unwrap();
           assert_eq!(*validator, was_validator);
           if (!slashed) && TributaryDb::is_fatally_slashed(&tributary_txn, self.set.set, *validator)

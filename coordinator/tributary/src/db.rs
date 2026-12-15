@@ -466,12 +466,12 @@ impl TributaryDb {
     txn: &mut (impl Send + DbTxn),
     tributary_block_time: Duration,
     set: ExternalValidatorSet,
-    validators: &[SeraiAddress],
+    validators: &HashMap<SeraiAddress, u16>,
     total_weight: u16,
+    our_validator: SeraiAddress,
     block_number: u64,
     topic: Topic,
     validator: SeraiAddress,
-    validator_weight: u16,
     data: &D,
   ) -> DataSet<D> {
     // This function will only be called once for a (validator, topic) tuple due to how we handle
@@ -530,12 +530,12 @@ impl TributaryDb {
       // If this is true, the following addition won't trip unless we're accumulating past the max
       assert!(KeyShares::MAX_PER_SET < u16::MAX);
     }
-    accumulated_weight += validator_weight;
+    accumulated_weight += validators[&validator];
     AccumulatedWeight::set(txn, set, topic, &accumulated_weight);
     Accumulated::set(txn, set, topic, validator, data);
 
     // Check if we now cross the weight threshold
-    if accumulated_weight >= required_participation {
+    if let Some(mut spare_weight) = accumulated_weight.checked_sub(required_participation) {
       // Queue this for re-attempt after enough time passes
       let reattempt_topic = topic.reattempt_topic();
       if let Some((attempt, reattempt_topic)) = reattempt_topic {
@@ -564,17 +564,34 @@ impl TributaryDb {
 
       // Fetch and return all participations
       let mut data_set = HashMap::with_capacity(validators.len());
-      for validator in validators {
-        if let Some(data) = Accumulated::<D>::get(txn, set, topic, *validator) {
-          // Clean this data up if there's not a re-attempt topic
-          // If there is a re-attempt topic, we clean it up upon re-attempt
-          if reattempt_topic.is_none() {
+      for validator in validators.keys() {
+        let Some(data) = Accumulated::<D>::get(txn, set, topic, *validator) else { continue };
+
+        /*
+          If this validator isn't required to participate, drop them. This has two effects.
+          1) We don't pointlessly include a validator (with their overhead and possibility of
+             contributing an abort).
+          2) It means the only subset of expected participants which cross the threshold of
+             required participation is the entire set, simplifying if the entire set participated
+             to if the threshold for required participation has been reached by a subset.
+        */
+        {
+          let validator_weight = validators[validator];
+          if validator_weight <= spare_weight {
             Accumulated::<D>::del(txn, set, topic, *validator);
+            spare_weight -= validator_weight;
+            continue;
           }
-          data_set.insert(*validator, data);
         }
+
+        // Clean this data up if there's not a re-attempt topic
+        // If there is a re-attempt topic, we clean it up upon re-attempt
+        if reattempt_topic.is_none() {
+          Accumulated::<D>::del(txn, set, topic, *validator);
+        }
+        data_set.insert(*validator, data);
       }
-      let participated = data_set.contains_key(&validator); // TODO: This should be _our_ validator
+      let participated = data_set.contains_key(&our_validator);
       match topic.participating() {
         Participating::Participated => {
           if participated {

@@ -84,29 +84,38 @@ async fn new_scan_tributary_task() {
     let db = MemDb::new();
     let (set_info, tributary) = make_tributary(db.clone(), &[3]);
 
-    let task = ScanTributaryTask::<MemDb>::new(db.clone(), set_info.clone(), tributary);
+    let task = ScanTributaryTask::<MemDb>::new(
+      db.clone(),
+      set_info.clone(),
+      tributary,
+      set_info.validators[0].0,
+    );
 
     assert_eq!(task.set.set, set_info.set);
     assert_eq!(task.validators.len(), 1);
-    assert_eq!(task.validators[0], set_info.validators[0].0);
+    assert_eq!(*task.validators.keys().next().unwrap(), set_info.validators[0].0);
+    assert_eq!(task.validators[&set_info.validators[0].0], 3);
     assert_eq!(task.total_weight, 3);
-    assert_eq!(task.validator_weights.len(), 1);
-    assert_eq!(task.validator_weights[&set_info.validators[0].0], 3);
+    assert_eq!(task.our_validator, set_info.validators[0].0);
   }
 
   // Multiple validators with different weights
   {
     let db = MemDb::new();
     let (set_info, tributary) = make_tributary(db.clone(), &[1, 2, 4]);
-    let task = ScanTributaryTask::<MemDb>::new(db.clone(), set_info.clone(), tributary);
+    let task = ScanTributaryTask::<MemDb>::new(
+      db.clone(),
+      set_info.clone(),
+      tributary,
+      set_info.validators[0].0,
+    );
 
     assert_eq!(task.set.set, set_info.set);
     assert_eq!(task.validators.len(), 3);
+    assert_eq!(task.validators[&set_info.validators[0].0], 1);
+    assert_eq!(task.validators[&set_info.validators[1].0], 2);
+    assert_eq!(task.validators[&set_info.validators[2].0], 4);
     assert_eq!(task.total_weight, 7);
-    assert_eq!(task.validator_weights.len(), 3);
-    assert_eq!(task.validator_weights[&set_info.validators[0].0], 1);
-    assert_eq!(task.validator_weights[&set_info.validators[1].0], 2);
-    assert_eq!(task.validator_weights[&set_info.validators[2].0], 4);
   }
 }
 
@@ -154,15 +163,6 @@ fn inject_block(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn scan_tributary_task_run_iteration() {
-  // No blocks committed yet: returns false
-  {
-    let db = MemDb::new();
-    let (set_info, tributary) = make_tributary(db.clone(), &[1]);
-
-    let mut task = ScanTributaryTask::<MemDb>::new(db, set_info, tributary);
-    TaskTest::task_runs_once_and_matches_progress(&mut task, false).await;
-  }
-
   {
     let mut db = MemDb::new();
     let (set_info, tributary) = make_tributary(db.clone(), &[1]);
@@ -178,10 +178,17 @@ async fn scan_tributary_task_run_iteration() {
 
     // Create one task that persists across the remaining steps so each run_iteration
     // continues from where the previous one left off.
-    let mut task = ScanTributaryTask::<MemDb>::new(db.clone(), set_info.clone(), tributary.clone());
+    let mut task = ScanTributaryTask::<MemDb>::new(
+      db.clone(),
+      set_info.clone(),
+      tributary.clone(),
+      set_info.validators[0].0,
+    );
 
     // Processes committed block(s) and records progress
     TaskTest::task_runs_once_and_matches_progress(&mut task, true).await;
+    // No new blocks of work should be considered no progress
+    TaskTest::task_runs_once_and_matches_progress(&mut task, false).await;
 
     let (last_handled_block_number, last_handled_block_hash) =
       TributaryDb::last_handled_tributary_block(&db, set_info.set).unwrap();
@@ -261,7 +268,8 @@ async fn scan_tributary_task_run_iteration() {
     txn.del(local_qty_key);
     txn.commit();
 
-    let mut task = ScanTributaryTask::<MemDb>::new(db, set_info, reader);
+    let our_validator = set_info.validators[0].0;
+    let mut task = ScanTributaryTask::<MemDb>::new(db, set_info, reader, our_validator);
     TaskTest::task_runs_and_fails_with(&mut task, "didn't have the provided Transactions").await;
   }
 }

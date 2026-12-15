@@ -19,9 +19,9 @@ fn new_scan_block<'a, TDT: Send + DbTxn>(
     tributary_txn: txn,
     tributary_block_time: Duration::from_secs(6),
     set: set_info,
-    validators,
+    validators: validator_weights,
     total_weight,
-    validator_weights,
+    our_validator: validators[0],
   }
 }
 
