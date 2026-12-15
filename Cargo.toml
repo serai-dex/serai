@@ -381,12 +381,17 @@ overflow-checks = false
 
 [patch.crates-io]
 # Point to empty crates for crates unused within in our tree
-libp2p-quic = { path = "patches/libp2p-quic" }
 libp2p-dns = { path = "patches/libp2p-dns" }
+libp2p-quic = { path = "patches/libp2p-quic" }
+libp2p-upnp = { path = "patches/libp2p-upnp" }
 # Only needed to build `rustls-platform-verifier`, `hickory-proto` for Android
 jni = { path = "patches/jni" }
-# Only needed to build `libp2p-swarm` for WASM
+# Only needed to build `libp2p-swarm` for WASM, which we don't
 wasm-bindgen-futures = { path = "patches/wasm-bindgen-futures" }
+
+# `scale-info`'s usage has been patched out throughout our fork of Substrate, but some dependencies
+# still derive it. We patch it to a derive macro which is a NOP.
+scale-info  = { path = "patches/scale-info" }
 
 alloy-eip2124 = { path = "patches/ethereum/alloy-eip2124" }
 ark-ff-03 = { package = "ark-ff", path = "patches/ethereum/ark-ff-0.3" }

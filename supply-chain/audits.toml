@@ -1957,6 +1957,12 @@ criteria = "safe-to-deploy"
 version = "0.14.99"
 notes = "Stub which never compiles to manually trim its subtree from our `Cargo.lock`"
 
+[[audits.libp2p-upnp]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+version = "0.7.99"
+notes = "Stub which never compiles to manually trim its subtree from our `Cargo.lock`"
+
 [[audits.log]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"

@@ -1,0 +1,20 @@
+[package]
+name = "scale-info"
+version = "2.99.99"
+description = "Patches `scale-info` to a NOP"
+license = "MIT"
+repository = "https://github.com/serai-dex/serai/tree/develop/patches/thiserror"
+edition = "2021"
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[workspace]
+
+[lib]
+proc-macro = true
+
+[features]
+derive = []
+std = []
