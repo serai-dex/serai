@@ -2,6 +2,7 @@
 
 use rand_core::{RngCore as _, OsRng};
 
+use scale::Encode as _;
 use frame_support::{weights::Weight, traits::Hooks as _, derive_impl, construct_runtime};
 
 use serai_abi::{
@@ -34,6 +35,8 @@ impl frame_system::Config for Test {
   type Block = frame_system::mocking::MockBlock<Test>;
   type BlockLength = serai_core_pallet::Limits;
   type BlockWeights = serai_core_pallet::Limits;
+  type PreInherents = serai_core_pallet::Pallet<Test>;
+  type PostInherents = serai_core_pallet::Pallet<Test>;
 }
 
 impl From<serai_abi::Call> for RuntimeCall {
@@ -119,6 +122,14 @@ pub(crate) fn new_test_ext() -> sp_io::TestExternalities {
     Core::genesis(&RuntimeGenesisConfig { system, coins, liquidity_tokens, dex });
   });
   externalities
+}
+
+fn set_timestamp(time: u64) {
+  sp_io::storage::set(
+    &(sp_io::hashing::twox_128(b"Core"), sp_io::hashing::twox_128(b"Timestamp")).encode(),
+    &time.encode(),
+  );
+  Timestamp::set_timestamp(time);
 }
 
 #[test]
@@ -261,7 +272,7 @@ fn economic_security_oracle() {
         highest_observed_median = highest_observed_median.max(observed_median);
 
         // Run the `on_initialize` hook
-        Timestamp::set_timestamp(i);
+        set_timestamp(i);
         EconomicSecurity::on_initialize(i);
 
         assert_eq!(
@@ -300,7 +311,7 @@ fn economic_security_oracle_historical() {
         Balance { coin: Coin::Serai, amount: Amount(2) },
       )
       .unwrap();
-      Timestamp::set_timestamp(1 + i);
+      set_timestamp(1 + i);
       EconomicSecurity::on_initialize(1 + i);
     }
     // With one more, we'd have 10 : 8, and a median of 10 : 5 (the midpoint of 10 : 4 and 10 : 6)
@@ -310,7 +321,7 @@ fn economic_security_oracle_historical() {
       Balance { coin: Coin::Serai, amount: Amount(2) },
     )
     .unwrap();
-    Timestamp::set_timestamp(1 + u64::try_from(crate::MEDIAN_LENGTH.as_millis()).unwrap());
+    set_timestamp(1 + u64::try_from(crate::MEDIAN_LENGTH.as_millis()).unwrap());
     EconomicSecurity::on_initialize(4);
     // The median should now have three values, not four, and the oracle should yield as if 10 : 6
     assert_eq!(
@@ -351,7 +362,7 @@ fn economic_security_oracle_maximum_historical() {
       )
       .unwrap();
       let time = 1 + (i * (u64::try_from(crate::MEDIAN_LENGTH.as_millis()).unwrap() - 1));
-      Timestamp::set_timestamp(time);
+      set_timestamp(time);
       EconomicSecurity::on_initialize(1 + i);
 
       // Assert the `sri_value` continually decreases once the time exceeds `MAXIMUM_MEDIAN_LENGTH`
@@ -400,7 +411,7 @@ fn economic_security_oracle_overflow() {
     )
     .unwrap();
 
-    Timestamp::set_timestamp(1);
+    set_timestamp(1);
     EconomicSecurity::on_initialize(1);
 
     assert_eq!(
@@ -423,7 +434,7 @@ fn economic_security_achieved() {
     }
 
     // Our `ValidatorSets` stub will immediately claim there's a satisfied requirement
-    Timestamp::set_timestamp(1);
+    set_timestamp(1);
     EconomicSecurity::on_initialize(1);
 
     for network in ExternalNetworkId::all() {

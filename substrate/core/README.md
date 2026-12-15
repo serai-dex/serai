@@ -108,20 +108,16 @@ To ensure that all `PreInherents` hooks are executed within these wrappers,
 `serai-core-pallet` requires `frame-system` be configured to have its
 [`PreInherents`](
   https://docs.rs/frame-system/45.0.0/frame_system/pallet/trait.Config.html#associatedtype.PreInherents
-) configured to [`()`], instead offering [`Config::PreInherents`] to define
-hooks with. Please note this slightly changes the timeline for `PreInherents`
-as Serai will execute them from within an
-[`on_initialize`](
-  https://docs.rs/frame-support/45.0.0/frame_support/traits/trait.Hooks.html#method.on_initialize
-) hook. This causes effects such as
-[`pallet-babe`](https://docs.rs/pallet-babe) having to be ordered before
-`serai-core-pallet`.
+) configured to [`serai_core_pallet::Pallet`], it offering
+[`Config::PreInherents`] to define further hooks with.
 
 [`PostInherents`](
   https://docs.rs/frame-support/45.0.0/frame_support/traits/trait.PostInherents.html
-) is not supported and Serai requires `frrame-system` has [its](
+) is not supported except for `serai-core-pallet`'s own, and Serai requires
+`frrame-system` has its
+[`PostInherents`](
   https://docs.rs/frame-system/45.0.0/frame_system/pallet/trait.Config.html#associatedtype.PostInherents
-) configured to [`()`].
+) configured to [`serai_core_pallet::Pallet`].
 
 Similarly,
 [`PostTransactions`](
@@ -180,13 +176,16 @@ man's linter. This is [present in Serai's CI](/.github/workflows/lint.yml).
 and that it's provided as a
 [`DigestItem::PreRuntime`](
   https://docs.rs/sp-runtime/45.0.0/sp_runtime/generic/enum.DigestItem.html#variant.PreRuntime
-) by the time its [`StartOfBlock`] (a `PreInherents` implementer) is called.
-Serai does this to avoid a transaction to set the timestamp, when the timestamp
-is defined as a mandatory part of the header.
+). The timestamp is read from it and set into `serai-core-pallet`'s `Timestamp`
+storage when the block is initialized, as accessible via
+`serai_core_pallet::Pallet::current_time`.
 
-The timestamp is then set within
-[`pallet-timestamp`](https://docs.rs/pallet-timestamp), which defines a hook to
-ensure it was set within each block (automatically invoked via
+Within `serai-core-pallet`'s `PostInherents` hook, the timestamp is then set
+within [`pallet-timestamp`](https://docs.rs/pallet-timestamp). This follows the
+traditional timeline (if an inherent was used to set the timestamp) despite
+Serai avoiding the explicit transaction due to the timestamp being defined as a
+mandatory part of the header. `pallet-timestamp` defines a hook to ensure the
+timestamp was set within each block (automatically invoked via
 `frame-executive` regardless of configuration, if `pallet-timestamp` is
 included in the runtime definition used with `frame-executive`). This ensures
 congruence with the Substrate ecosystem and allows the checks defined within

@@ -1,6 +1,6 @@
 #![expect(clippy::as_conversions, clippy::same_name_method)]
 
-use sp_core::{Pair as _, sr25519::Pair};
+use sp_core::{Encode as _, Pair as _, sr25519::Pair};
 use sp_keyring::sr25519::Keyring;
 
 use frame_support::{weights::Weight, derive_impl, construct_runtime};
@@ -44,6 +44,8 @@ impl frame_system::Config for Test {
   type Block = frame_system::mocking::MockBlock<Test>;
   type BlockLength = serai_core_pallet::Limits;
   type BlockWeights = serai_core_pallet::Limits;
+  type PreInherents = serai_core_pallet::Pallet<Test>;
+  type PostInherents = serai_core_pallet::Pallet<Test>;
 }
 
 impl From<serai_abi::Call> for RuntimeCall {
@@ -181,4 +183,12 @@ pub(crate) fn new_test_ext() -> sp_io::TestExternalities {
     });
   });
   externalities
+}
+
+fn set_timestamp(time: u64) {
+  sp_io::storage::set(
+    &(sp_io::hashing::twox_128(b"Core"), sp_io::hashing::twox_128(b"Timestamp")).encode(),
+    &time.encode(),
+  );
+  Timestamp::set_timestamp(time);
 }

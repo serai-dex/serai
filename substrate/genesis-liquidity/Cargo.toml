@@ -23,6 +23,7 @@ scale = { package = "parity-scale-codec", version = "3", default-features = fals
 
 sp-core = { git = "https://github.com/serai-dex/patch-polkadot-sdk", default-features = false }
 sp-application-crypto = { git = "https://github.com/serai-dex/patch-polkadot-sdk", default-features = false }
+sp-io = { git = "https://github.com/serai-dex/patch-polkadot-sdk", default-features = false, optional = true }
 
 frame-support = { git = "https://github.com/serai-dex/patch-polkadot-sdk", default-features = false }
 frame-system = { git = "https://github.com/serai-dex/patch-polkadot-sdk", default-features = false }
@@ -96,6 +97,7 @@ runtime-benchmarks = [
   "serai-validator-sets-pallet/runtime-benchmarks",
 
   "dep:bitvec",
+  "dep:sp-io",
   "dep:pallet-timestamp",
   "dep:frame-benchmarking",
   "frame-benchmarking/runtime-benchmarks",

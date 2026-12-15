@@ -9,7 +9,7 @@ use frame_support::{
     generic::{DigestItem, Digest},
   },
   weights::Weight,
-  traits::{OnInitialize as _, OnFinalize as _},
+  traits::{OnInitialize as _, PreInherents as _, PostInherents as _, OnFinalize as _},
   derive_impl, construct_runtime,
 };
 use frame_system::pallet_prelude::BlockNumberFor;
@@ -38,6 +38,8 @@ impl frame_system::Config for Test {
   type Block = frame_system::mocking::MockBlock<Test>;
   type BlockLength = crate::Limits;
   type BlockWeights = crate::Limits;
+  type PreInherents = core_pallet::Pallet<Test>;
+  type PostInherents = core_pallet::Pallet<Test>;
 }
 
 impl From<serai_abi::Call> for RuntimeCall {
@@ -104,6 +106,8 @@ fn new_frame_system_block() {
 fn new_block() {
   new_frame_system_block();
   let _weight = AllPalletsWithSystem::on_initialize(System::block_number());
+  let () = Core::pre_inherents();
+  let () = Core::post_inherents();
   // Check the `PreInherents` successfully executed
   assert_eq!(sp_io::storage::get(PRE_INHERENTS_KEY).unwrap(), System::block_number().encode());
 }
@@ -192,9 +196,11 @@ fn block_size_limit() {
     new_frame_system_block();
     assert_eq!(Core::current_block_size(), 0);
 
-    // Starting a block should initialize the size of the block to the size of an empty block
+    // The `PreInherents` hook should initialize the block size to the size of an empty block
     let _weight = AllPalletsWithSystem::on_initialize(System::block_number());
+    let () = Core::pre_inherents();
     assert_eq!(Core::current_block_size(), borsh::to_vec(&empty_block).unwrap().len());
+    let () = Core::post_inherents();
 
     // Test basic accumulations
     for len in [0, 1] {
@@ -292,17 +298,23 @@ fn historical_blocks() {
 #[test]
 fn time() {
   new_test_ext().execute_with(|| {
+    assert_eq!(Core::current_time(), 0);
     assert_eq!(Timestamp::get(), 0);
 
-    new_block();
-
-    let first_time = Timestamp::get();
+    new_frame_system_block();
+    let _weight = AllPalletsWithSystem::on_initialize(System::block_number());
+    let first_time = Core::current_time();
     assert_ne!(first_time, 0);
+    assert_eq!(Timestamp::get(), 0);
+    let () = Core::pre_inherents();
     assert_eq!(Core::current_time(), first_time);
-
+    assert_eq!(Timestamp::get(), 0);
+    let () = Core::post_inherents();
+    assert_eq!(Core::current_time(), first_time);
+    assert_eq!(Timestamp::get(), first_time);
     end_block();
-    new_block();
 
+    new_block();
     let second_time = Timestamp::get();
     assert!(second_time > first_time);
     assert_eq!(Core::current_time(), second_time);

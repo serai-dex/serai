@@ -41,6 +41,8 @@ impl frame_system::Config for Test {
   type Block = frame_system::mocking::MockBlock<Test>;
   type BlockLength = serai_core_pallet::Limits;
   type BlockWeights = serai_core_pallet::Limits;
+  type PreInherents = serai_core_pallet::Pallet<Test>;
+  type PostInherents = serai_core_pallet::Pallet<Test>;
 }
 
 impl From<serai_abi::Call> for RuntimeCall {

@@ -35,8 +35,8 @@ impl frame_system::Config for Runtime {
   type Lookup = sp_runtime::traits::IdentityLookup<SeraiAddress>;
   type Nonce = u32;
 
-  type PreInherents = ();
-  type PostInherents = ();
+  type PreInherents = serai_core_pallet::Pallet<Runtime>;
+  type PostInherents = serai_core_pallet::Pallet<Runtime>;
   type PostTransactions = ();
 
   /*

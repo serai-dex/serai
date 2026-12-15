@@ -292,7 +292,7 @@ fn remove_genesis_liquidity_half_upside() {
 
     crate::EconomicSecurityAchieved::<Test>::set(Some(0));
     // As it's halfway through the trickle feed, they should get half the upside
-    Timestamp::set_timestamp(u64::try_from(crate::GENESIS_TRICKLE_FEED / 2).unwrap());
+    set_timestamp(u64::try_from(crate::GENESIS_TRICKLE_FEED / 2).unwrap());
 
     let transfer = ExternalBalance { coin: COIN, amount: Amount(1_000) };
 
@@ -356,7 +356,7 @@ fn remove_genesis_liquidity_post_trickle() {
     .unwrap();
 
     crate::EconomicSecurityAchieved::<Test>::set(Some(0));
-    Timestamp::set_timestamp(u64::try_from(crate::GENESIS_TRICKLE_FEED).unwrap() + 1);
+    set_timestamp(u64::try_from(crate::GENESIS_TRICKLE_FEED).unwrap() + 1);
 
     let transfer = ExternalBalance { coin: COIN, amount: Amount(1_000) };
 

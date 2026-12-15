@@ -73,6 +73,7 @@ fn benchmark_signature() {
   where <T as frame_system::Config>::RuntimeOrigin: From<Option<SeraiAddress>>
 )]
 mod benchmarks {
+  use sp_core::Encode as _;
   use serai_abi::TransactionContext as _;
 
   use frame_benchmarking::impl_test_function;
@@ -85,6 +86,14 @@ mod benchmarks {
   const BOB: SeraiAddress = SeraiAddress([0xbb; 32]);
   const TRANSFER: ExternalBalance =
     ExternalBalance { coin: ExternalCoin::Bitcoin, amount: Amount(10) };
+
+  fn set_timestamp<T: Config>(time: u64) {
+    sp_io::storage::set(
+      &(sp_io::hashing::twox_128(b"Core"), sp_io::hashing::twox_128(b"Timestamp")).encode(),
+      &time.encode(),
+    );
+    pallet_timestamp::Pallet::<T>::set_timestamp(time);
+  }
 
   #[benchmark]
   fn transfer_genesis_liquidity() {
@@ -104,9 +113,7 @@ mod benchmarks {
   fn oraclize_values() {
     serai_core_pallet::Pallet::<T>::start_transaction(0);
     crate::GenesisTimestamp::<T>::set(Some(0));
-    pallet_timestamp::Pallet::<T>::set_timestamp(
-      u64::try_from(crate::GENESIS_LIQUIDITY_TIME.as_millis()).unwrap() + 1,
-    );
+    set_timestamp::<T>(u64::try_from(crate::GENESIS_LIQUIDITY_TIME.as_millis()).unwrap() + 1);
 
     for coin in ExternalCoin::all() {
       crate::Coins::<T>::mint(

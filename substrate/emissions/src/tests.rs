@@ -34,6 +34,8 @@ impl frame_system::Config for Test {
   type Block = frame_system::mocking::MockBlock<Test>;
   type BlockLength = serai_core_pallet::Limits;
   type BlockWeights = serai_core_pallet::Limits;
+  type PreInherents = serai_core_pallet::Pallet<Test>;
+  type PostInherents = serai_core_pallet::Pallet<Test>;
 }
 
 impl From<serai_abi::Call> for RuntimeCall {
@@ -139,6 +141,14 @@ pub(crate) fn new_test_ext() -> sp_io::TestExternalities {
   externalities
 }
 
+fn set_timestamp(time: u64) {
+  sp_io::storage::set(
+    &(sp_io::hashing::twox_128(b"Core"), sp_io::hashing::twox_128(b"Timestamp")).encode(),
+    &time.encode(),
+  );
+  Timestamp::set_timestamp(time);
+}
+
 #[test]
 fn test_block_reward() {
   let reward_for_stake = |required_stake: u64, current_time: u128| -> u64 {
@@ -165,7 +175,7 @@ fn test_block_reward() {
 
     // go past the initial period
     let current_time = INITIAL_PERIOD.as_millis();
-    pallet_timestamp::Pallet::<Test>::set_timestamp(current_time.try_into().unwrap());
+    set_timestamp(current_time.try_into().unwrap());
 
     // since required stake is 0 for external networks atm, we don't emit any reward
     assert_eq!(Emissions::block_reward(), Amount(0));
@@ -259,11 +269,11 @@ fn test_pre_economic_security_external() {
     // mark genesis period complete
     let block_time =
       u64::try_from(serai_abi::primitives::constants::TARGET_BLOCK_TIME.as_millis()).unwrap();
-    Timestamp::set_timestamp(block_time);
+    set_timestamp(block_time);
     <crate::Pallet<Test> as frame_support::traits::Hooks<_>>::on_finalize(0);
     crate::EndOfGenesisTimestamp::<Test>::set(Some(block_time));
     // This means _two_ blocks of time have passed
-    Timestamp::set_timestamp(3 * block_time);
+    set_timestamp(3 * block_time);
 
     // Mint coins for each network to create distance
     Coins::mint(
@@ -337,7 +347,7 @@ fn test_pre_economic_security_external() {
     // go past the initial period and halfway into `SECURE_BY`
     let halfway_into_secure_by = u64::try_from(SECURE_BY.as_millis()).unwrap() / 2;
     assert!(halfway_into_secure_by > u64::try_from(INITIAL_PERIOD.as_millis()).unwrap());
-    pallet_timestamp::Pallet::<Test>::set_timestamp(block_time + halfway_into_secure_by);
+    set_timestamp(block_time + halfway_into_secure_by);
 
     // Each validator set should now be considered for their distance to economic security
     assert_eq!(
@@ -368,7 +378,7 @@ fn test_post_economic_security_external() {
 
     let block_time =
       u64::try_from(serai_abi::primitives::constants::TARGET_BLOCK_TIME.as_millis()).unwrap();
-    Timestamp::set_timestamp(block_time);
+    set_timestamp(block_time);
     <crate::Pallet<Test> as frame_support::traits::Hooks<_>>::on_finalize(0);
     crate::EndOfGenesisTimestamp::<Test>::set(Some(block_time));
 
@@ -394,7 +404,7 @@ fn test_post_economic_security_external() {
     }
 
     // Set that two blocks of time have passed
-    Timestamp::set_timestamp(3 * block_time);
+    set_timestamp(3 * block_time);
     let total_reward_for_time = 2 * POST_ECONOMIC_SECURITY_REWARD_PER_BLOCK.0;
     let external_reward_for_time = (total_reward_for_time * 4) / 5;
 

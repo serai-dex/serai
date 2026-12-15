@@ -32,7 +32,7 @@ pub mod pallet {
     },
     weights::Weight,
     dispatch::{DispatchInfo, GetDispatchInfo, PostDispatchInfo},
-    traits::{PreInherents, Hooks, BuildGenesisConfig},
+    traits::{PreInherents, PostInherents, Hooks, BuildGenesisConfig},
     storage::types::{OptionQuery, ValueQuery, StorageValue, StorageMap},
     Identity, Blake2_128Concat,
   };
@@ -102,6 +102,13 @@ pub mod pallet {
     { serai_abi::EVENTS_COMMITMENT_LEAF_TAG },
   >;
 
+  /// The timestamp of the current block.
+  ///
+  /// This corresponds to the `unix_time_in_millis` field within Serai's header and is set on block
+  /// initialization.
+  #[pallet::storage]
+  type Timestamp<T: Config> = StorageValue<_, u64, ValueQuery>;
+
   /// A mapping from an account to its next nonce.
   ///
   /// While `frame-system` has such a mapping internally we could defer to, `frame-system` stores
@@ -133,8 +140,8 @@ pub mod pallet {
       Nonce = u32,
       BlockLength = Limits,
       BlockWeights = Limits,
-      PreInherents = (),
-      PostInherents = (),
+      PreInherents = Pallet<Self>,
+      PostInherents = Pallet<Self>,
       PostTransactions = (),
       RuntimeCall: From<serai_abi::Call>
                      + GetDispatchInfo
@@ -258,7 +265,7 @@ pub mod pallet {
     }
 
     fn current_time() -> u64 {
-      pallet_timestamp::Pallet::<T>::get()
+      Timestamp::<T>::get()
     }
 
     /// The next nonce for an account.
@@ -321,42 +328,17 @@ pub mod pallet {
       BlockEventsCommitmentMerkle::<T>::new_expecting_none();
 
       /*
-        We assign the implicit transaction with the block the length of the block itself: its
-        header's length and the length of the length-prefix for the list of transactions.
+        Handle the `SeraiPreExecutionDigest`
 
-        The length-prefix will be a little-endian `u32`, as `Block` will be borsh-serialized
-        (https://borsh.io).
-
-        The length of each actual transaction is expected to be accurate as the SCALE implementation
-        defers to the `borsh` serialization.
-      */
-      assert!(
-        CurrentBlockSize::<T>::get().is_none(),
-        "CurrentBlockSize wasn't killed at the end of the last block"
-      );
-      Pallet::<T>::start_transaction(serai_abi::Header::SIZE + 4);
-
-      // Handle the `SeraiPreExecutionDigest`
-      /*
-        These calls panic but this is desired behavior. All blocks, except the genesis, should have
-        this and the timestamp should be valid.
+        `SeraiPreExecutionDigest::find` will panic if it can't find the digest but this is the
+        desired behavior. All blocks, except the genesis, should have this.
       */
       {
         let digest = serai_abi::SeraiPreExecutionDigest::find(&frame_system::Pallet::<T>::digest());
-        pallet_timestamp::Pallet::<T>::set(
-          frame_system::RawOrigin::None.into(),
-          digest.unix_time_in_millis,
-        )
-        .expect("failed to set timestamp");
+        Timestamp::<T>::set(digest.unix_time_in_millis);
       }
 
-      // Execute other modules' `PreInherents`
-      <T as Config>::PreInherents::pre_inherents();
-
-      let block_number: sp_core::U256 = frame_system::Pallet::<T>::block_number().into();
-      Pallet::<T>::end_transaction(block_number.to_big_endian());
-
-      // We return `Weight::zero` here as this is minute and constant.
+      // We return `Weight::zero` here as this is minute and constant
       Weight::zero()
     }
 
@@ -373,6 +355,43 @@ pub mod pallet {
         })
         .unwrap(),
       ));
+    }
+  }
+
+  impl<T: Config> PreInherents for Pallet<T> {
+    fn pre_inherents() {
+      /*
+        We assign the implicit transaction with the block the length of the block itself: its
+        header's length and the length of the length-prefix for the list of transactions.
+
+        The length-prefix will be a little-endian `u32`, as `Block` will be borsh-serialized
+        (https://borsh.io).
+
+        The length of each actual transaction is expected to be accurate as the SCALE
+        implementation defers to the `borsh` serialization.
+      */
+      assert!(
+        CurrentBlockSize::<T>::get().is_none(),
+        "CurrentBlockSize wasn't killed at the end of the last block"
+      );
+      Pallet::<T>::start_transaction(serai_abi::Header::SIZE + 4);
+
+      // Execute other modules' `PreInherents`
+      <T as Config>::PreInherents::pre_inherents();
+
+      let block_number: sp_core::U256 = frame_system::Pallet::<T>::block_number().into();
+      Pallet::<T>::end_transaction(block_number.to_big_endian());
+    }
+  }
+
+  impl<T: Config> PostInherents for Pallet<T> {
+    fn post_inherents() {
+      // Set `pallet-timestamp`'s copy of the timestamp
+      pallet_timestamp::Pallet::<T>::set(
+        frame_system::RawOrigin::None.into(),
+        Timestamp::<T>::get(),
+      )
+      .expect("failed to set timestamp");
     }
   }
 }
