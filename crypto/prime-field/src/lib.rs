@@ -525,14 +525,15 @@ macro_rules! odd_prime_field_with_specific_repr {
             res
           }
           fn from_repr(repr: Self::Repr) -> CtOption<Self> {
-            let mut expanded_repr = [0; UnderlyingUint::BYTES];
+            let mut expanded_repr = <UnderlyingUint as Encoding>::Repr::default();
             let repr: &[u8] = repr.as_ref();
             let result = Self(if $big_endian {
-              expanded_repr[(UnderlyingUint::BYTES - MODULUS_BYTES) .. ].copy_from_slice(repr);
-              Underlying::new(&UnderlyingUint::from_be_bytes(expanded_repr.into()))
+              const START_BYTE: usize = UnderlyingUint::BYTES - MODULUS_BYTES;
+              expanded_repr.as_mut()[START_BYTE ..].copy_from_slice(repr);
+              Underlying::new(&UnderlyingUint::from_be_bytes(expanded_repr))
             } else {
-              expanded_repr[.. MODULUS_BYTES].copy_from_slice(repr);
-              Underlying::new(&UnderlyingUint::from_le_bytes(expanded_repr.into()))
+              expanded_repr.as_mut()[.. MODULUS_BYTES].copy_from_slice(repr);
+              Underlying::new(&UnderlyingUint::from_le_bytes(expanded_repr))
             });
             CtOption::new(result, ctutils::CtEq::ct_eq(repr, &result.to_repr().as_ref()).into())
           }
@@ -543,12 +544,18 @@ macro_rules! odd_prime_field_with_specific_repr {
         }
 
         impl PrimeFieldBits for $name {
-          type ReprBits = [u8; UnderlyingUint::BYTES];
+          type ReprBits = [u8; MODULUS_BYTES];
           fn to_le_bits(&self) -> FieldBits<Self::ReprBits> {
-            Self::ReprBits::from(self.0.retrieve().to_le_bytes()).into()
+            let encoded_bytes = self.0.retrieve().to_le_bytes();
+            let mut result = [0; MODULUS_BYTES];
+            result.copy_from_slice(&encoded_bytes.as_ref()[.. MODULUS_BYTES]);
+            result.into()
           }
           fn char_le_bits() -> FieldBits<Self::ReprBits> {
-            Self::ReprBits::from(MODULUS.to_le_bytes()).into()
+            let encoded_bytes = MODULUS.to_le_bytes();
+            let mut result = [0; MODULUS_BYTES];
+            result.copy_from_slice(&encoded_bytes.as_ref()[.. MODULUS_BYTES]);
+            result.into()
           }
         }
 
