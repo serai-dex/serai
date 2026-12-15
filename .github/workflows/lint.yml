@@ -105,9 +105,11 @@ jobs:
       - name: Buld Rust docs
         shell: bash
         run: |
-          # Remove the patch which removes `jni`, as it is needed to build the docs
-          grep -v "jni" ./Cargo.toml > ./Cargo.toml.jni
-          mv ./Cargo.toml.jni ./Cargo.toml
+          # Fix `rustls-platform-verifier`'s documentation build
+          # https://github.com/rustls/rustls-platform-verifier/pull/279
+          for crate in $(find ~/.cargo -type d | grep "rustls-platform-verifier-[0-9\.]*$"); do
+            sed -i s/'all(doc, docsrs)'/'all(doc, docsrs, feature = "docsrs")'/ "$crate/src/lib.rs"
+          done
 
           # Handle https://github.com/rust-lang/rust/pull/138907 in dependencies which haven't updated
           cargo fetch
