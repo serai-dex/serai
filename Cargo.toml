@@ -180,47 +180,6 @@ revm-precompile = { opt-level = 3 }
 revm-primitives = { opt-level = 3 }
 revm-state = { opt-level = 3 }
 
-# And Substrate, in order for to initialize a new blockchain
-cranelift-assembler-x64 = { opt-level = 3 }
-cranelift-assembler-x64-meta = { opt-level = 3 }
-cranelift-bforest = { opt-level = 3 }
-cranelift-bitset = { opt-level = 3 }
-cranelift-codegen = { opt-level = 3 }
-cranelift-codegen-meta = { opt-level = 3 }
-cranelift-codegen-shared = { opt-level = 3 }
-cranelift-control = { opt-level = 3 }
-cranelift-entity = { opt-level = 3 }
-cranelift-frontend = { opt-level = 3 }
-cranelift-isle = { opt-level = 3 }
-cranelift-native = { opt-level = 3 }
-cranelift-srcgen = { opt-level = 3 }
-sc-allocator = { opt-level = 3 }
-sc-basic-authorship = { opt-level = 3 }
-sc-block-builder = { opt-level = 3 }
-sc-chain-spec = { opt-level = 3 }
-sc-client-api = { opt-level = 3 }
-sc-client-db = { opt-level = 3 }
-sc-executor = { opt-level = 3 }
-sc-executor-common = { opt-level = 3 }
-sc-executor-wasmtime = { opt-level = 3 }
-sc-service = { opt-level = 3 }
-sc-state-db = { opt-level = 3 }
-sc-tracing = { opt-level = 3 }
-sc-tracing-proc-macro = { opt-level = 3 }
-sc-transaction-pool = { opt-level = 3 }
-sc-transaction-pool-api = { opt-level = 3 }
-sc-utils = { opt-level = 3 }
-wasmtime = { opt-level = 3 }
-wasmtime-environ = { opt-level = 3 }
-wasmtime-internal-component-util = { opt-level = 3 }
-wasmtime-internal-core = { opt-level = 3 }
-wasmtime-internal-cranelift = { opt-level = 3 }
-wasmtime-internal-fiber = { opt-level = 3 }
-wasmtime-internal-jit-debug = { opt-level = 3 }
-wasmtime-internal-jit-icache-coherence = { opt-level = 3 }
-wasmtime-internal-unwinder = { opt-level = 3 }
-wasmtime-internal-versioned-export-macros = { opt-level = 3 }
-
 # https://github.com/RustCrypto/crypto-bigint/pull/1411
 [profile.release.package."aead:0.5"]
 overflow-checks = false
