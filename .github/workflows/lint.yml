@@ -105,6 +105,8 @@ jobs:
       - name: Buld Rust docs
         shell: bash
         run: |
+          cargo fetch
+
           # Fix `rustls-platform-verifier`'s documentation build
           # https://github.com/rustls/rustls-platform-verifier/pull/279
           for crate in $(find ~/.cargo -type d | grep "rustls-platform-verifier-[0-9\.]*$"); do
@@ -112,7 +114,6 @@ jobs:
           done
 
           # Handle https://github.com/rust-lang/rust/pull/138907 in dependencies which haven't updated
-          cargo fetch
           sed -i -s s/"doc_auto_cfg"/"doc_cfg"/ $(find ~/.cargo -type f -name "*.rs")
           sed -i -s s/"doc_cfg, doc_cfg"/"doc_cfg"/g $(find ~/.cargo -type f -name "*.rs")
           sed -i -s s/"doc_cfg_hide"/"doc_cfg"/ $(find ~/.cargo -type f -name "*.rs")
