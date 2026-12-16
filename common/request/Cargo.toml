@@ -21,9 +21,11 @@ tower-service = { version = "0.3", default-features = false }
 hyper = { version = "1", default-features = false, features = ["http1", "client"] }
 hyper-util = { version = "0.1.21", default-features = false, features = ["http1", "client-legacy"] }
 http-body-util = { version = "0.1.2", default-features = false }
+
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 tokio = { version = "1.13", default-features = false, features = ["sync"] }
 
+rustls = { version = "0.23", default-features = false, optional = true }
 hyper-rustls = { version = "0.27.7", default-features = false, features = ["http1", "aws-lc-rs", "rustls-platform-verifier"], optional = true }
 
 zeroize = { version = "1", optional = true }
@@ -31,7 +33,7 @@ base64ct = { version = "1", features = ["alloc"], optional = true }
 
 [features]
 tokio = ["hyper-util/tokio"]
-tls = ["tokio", "dep:hyper-rustls"]
+tls = ["dep:rustls", "dep:hyper-rustls"]
 webpki-roots = ["tls", "hyper-rustls/webpki-roots"]
 basic-auth = ["dep:zeroize", "dep:base64ct"]
 default = ["tls"]

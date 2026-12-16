@@ -3286,7 +3286,7 @@ version = "0.2.130"
 criteria = "safe-to-deploy"
 
 [[exemptions.wasmtimer]]
-version = "0.4.5"
+version = "0.4.6"
 criteria = "safe-to-deploy"
 
 [[exemptions.web-sys]]

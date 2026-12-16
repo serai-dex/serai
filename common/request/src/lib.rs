@@ -65,10 +65,6 @@ pub struct Client<E> {
 }
 
 impl<E: Executor<Pin<Box<dyn Send + Future<Output = ()>>>>> Client<E> {
-  #[cfg_attr(
-    not(all(feature = "tls", not(feature = "webpki-roots"))),
-    expect(clippy::unnecessary_wraps)
-  )]
   fn connector() -> Result<Connector, Error> {
     let mut res = HttpConnector::new();
     res.set_keepalive(Some(core::time::Duration::from_secs(60)));
@@ -78,17 +74,19 @@ impl<E: Executor<Pin<Box<dyn Send + Future<Output = ()>>>>> Client<E> {
     #[cfg(feature = "tls")]
     res.enforce_http(false);
     #[cfg(feature = "tls")]
-    let https = HttpsConnectorBuilder::new().try_with_platform_verifier();
-    #[cfg(all(feature = "tls", not(feature = "webpki-roots")))]
-    let https = https.map_err(|e| {
-      Error::ConnectionError(
-        format!("couldn't load system's SSL root certificates and webpki-roots unavilable: {e:?}")
-          .into(),
-      )
-    })?;
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    #[cfg(feature = "tls")]
+    let https = HttpsConnectorBuilder::new().with_provider_and_platform_verifier(provider.clone());
     // Fallback to `webpki-roots` if present
     #[cfg(all(feature = "tls", feature = "webpki-roots"))]
-    let https = https.unwrap_or(HttpsConnectorBuilder::new().with_webpki_roots());
+    let https =
+      https.or_else(|_| HttpsConnectorBuilder::new().with_provider_and_webpki_roots(provider));
+    #[cfg(feature = "tls")]
+    let https = https.map_err(|e| {
+      Error::ConnectionError(
+        format!("SSL provider unusable or SSL root certificates unavilable: {e:?}").into(),
+      )
+    })?;
     #[cfg(feature = "tls")]
     let res = https.https_or_http().enable_http1().wrap_connector(res);
 
