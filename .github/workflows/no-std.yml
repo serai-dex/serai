@@ -56,9 +56,6 @@ jobs:
             brew trust riscv-software-src/riscv
             brew tap riscv-software-src/riscv
             brew install riscv-gnu-toolchain
-          elif [ "$RUNNER_OS" = "Windows" ]; then
-            /C/msys64/usr/bin/pacman.exe -Syu --noconfirm
-            /C/msys64/usr/bin/pacman.exe -S --noconfirm mingw-w64-clang-x86_64-riscv32-unknown-elf-gcc
           fi
 
       - name: Verify no-std builds
@@ -68,8 +65,6 @@ jobs:
 
           if [ "$RUNNER_OS" = "Linux" ]; then
             export CFLAGS=-I/usr/include
-          elif [ "$RUNNER_OS" = "Windows" ]; then
-            export PATH="$PATH:/C/msys64/clang64/bin"
           fi
 
           cargo +$NIGHTLY_VERSION build --target riscv32imac-unknown-none-elf -Z build-std=core -p serai-no-std-tests
