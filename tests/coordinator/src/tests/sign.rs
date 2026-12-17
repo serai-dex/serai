@@ -1,28 +1,26 @@
-use std::{
-  time::Duration,
-  collections::{HashSet, HashMap},
-};
+use core::time::Duration;
+use std::collections::{HashSet, HashMap};
 
-use rand_core::{RngCore, OsRng};
+use rand_core::OsRng;
 
-use ciphersuite::Secp256k1;
+use ciphersuite_kp256::Secp256k1;
 
 use dkg::Participant;
 
-use serai_client::{
-  coins::{
-    primitives::{OutInstruction, OutInstructionWithBalance},
-    CoinsEvent,
-  },
-  in_instructions::primitives::{Batch, InInstruction, InInstructionWithBalance},
+use serai_abi::{
   primitives::{
-    insecure_pair_from_name, Amount, Balance, BlockHash, Coin, ExternalAddress, ExternalBalance,
-    ExternalCoin, SeraiAddress,
+    BlockHash,
+    address::{SeraiAddress, ExternalAddress},
+    coin::{Coin, ExternalCoin},
+    balance::{Amount, Balance, ExternalBalance},
+    instructions::{
+      Batch, InInstruction, InInstructionWithBalance, OutInstruction, OutInstructionWithBalance,
+    },
+    validator_sets::Session,
   },
-  validator_sets::primitives::Session,
-  PairTrait, SeraiCoins,
+  coins::{Call as CoinsCall, Event as CoinsEvent},
 };
-use messages::{coordinator::PlanMeta, sign::SignId, SubstrateContext, CoordinatorMessage};
+use messages::{substrate::PlanMeta, CoordinatorMessage};
 
 use crate::tests::*;
 
@@ -32,7 +30,7 @@ pub async fn sign(
   session: Session,
   plan_id: [u8; 32],
 ) {
-  let id = SignId { session, id: plan_id, attempt: 0 };
+  let id = SignId { session, id: VariantSignId::Transaction(plan_id), attempt: 0 };
 
   // Select a random participant to exclude, so we know for sure who *is* participating
   assert_eq!(COORDINATORS - THRESHOLD, 1);
@@ -44,8 +42,8 @@ pub async fn sign(
     }
 
     processor
-      .send_message(messages::sign::ProcessorMessage::Preprocess {
-        id: id.clone(),
+      .send_message(messages::sign::ProcessorMessage::Preprocesses {
+        id,
         preprocesses: vec![vec![processor_is[i]; 128]],
       })
       .await;
@@ -57,14 +55,16 @@ pub async fn sign(
 
   // Send from the excluded signer so they don't stay stuck
   processors[excluded_signer]
-    .send_message(messages::sign::ProcessorMessage::Preprocess {
-      id: id.clone(),
+    .send_message(messages::sign::ProcessorMessage::Preprocesses {
+      id,
       preprocesses: vec![vec![processor_is[excluded_signer]; 128]],
     })
     .await;
 
   // Read from a known signer to find out who was selected to sign
   let known_signer = (excluded_signer + 1) % COORDINATORS;
+
+  #[expect(clippy::wildcard_enum_match_arm)]
   let participants = match processors[known_signer].recv_message().await {
     CoordinatorMessage::Sign(messages::sign::CoordinatorMessage::Preprocesses {
       id: this_id,
@@ -102,7 +102,7 @@ pub async fn sign(
     assert_eq!(
       processor.recv_message().await,
       CoordinatorMessage::Sign(messages::sign::CoordinatorMessage::Preprocesses {
-        id: id.clone(),
+        id,
         preprocesses
       })
     );
@@ -112,8 +112,8 @@ pub async fn sign(
     let processor =
       &mut processors[processor_is.iter().position(|p_i| u16::from(*p_i) == u16::from(i)).unwrap()];
     processor
-      .send_message(messages::sign::ProcessorMessage::Share {
-        id: id.clone(),
+      .send_message(messages::sign::ProcessorMessage::Shares {
+        id,
         shares: vec![vec![u8::try_from(u16::from(i)).unwrap(); 32]],
       })
       .await;
@@ -131,213 +131,165 @@ pub async fn sign(
 
     assert_eq!(
       processor.recv_message().await,
-      CoordinatorMessage::Sign(messages::sign::CoordinatorMessage::Shares {
-        id: id.clone(),
-        shares,
-      })
-    );
-  }
-
-  // Send Completed
-  for i in participants.clone() {
-    let processor =
-      &mut processors[processor_is.iter().position(|p_i| u16::from(*p_i) == u16::from(i)).unwrap()];
-    processor
-      .send_message(messages::sign::ProcessorMessage::Completed {
-        session,
-        id: id.id,
-        tx: b"signed_tx".to_vec(),
-      })
-      .await;
-  }
-  wait_for_tributary().await;
-
-  // Make sure every processor gets Completed
-  for processor in processors {
-    assert_eq!(
-      processor.recv_message().await,
-      CoordinatorMessage::Sign(messages::sign::CoordinatorMessage::Completed {
-        session,
-        id: id.id,
-        tx: b"signed_tx".to_vec()
-      })
+      CoordinatorMessage::Sign(messages::sign::CoordinatorMessage::Shares { id, shares })
     );
   }
 }
 
 #[tokio::test]
 async fn sign_test() {
-  new_test(
-    async move |mut processors: Vec<Processor>| {
-      // pop the last participant since genesis keygen has only 4 participant.
-      processors.pop().unwrap();
-      assert_eq!(processors.len(), COORDINATORS);
+  new_test(async move |mut processors: Vec<Processor>| {
+    // pop the last participant since genesis keygen has only 4 participant.
+    processors.pop().unwrap();
+    assert_eq!(processors.len(), COORDINATORS);
 
-      let (participant_is, substrate_key, _) =
-        key_gen::<Secp256k1>(&mut processors, Session(0)).await;
+    let (participant_is, substrate_key, _) =
+      key_gen::<Secp256k1>(&mut processors, Session(0)).await;
 
-      // 'Send' external coins into Serai
-      let serai = processors[0].serai().await;
-      let (serai_pair, serai_addr) = {
-        let mut name = [0; 4];
-        OsRng.fill_bytes(&mut name);
-        let pair = insecure_pair_from_name(&hex::encode(name));
-        let address = SeraiAddress::from(pair.public());
+    // 'Send' external coins into Serai
+    let serai = processors[0].serai();
+    let (serai_pair, serai_addr) = {
+      let mut name = [0; 4];
+      OsRng.fill_bytes(&mut name);
+      let pair = insecure_keypair_from_name(&hex::encode(name));
+      let address = SeraiAddress::from(pair.public());
 
-        // Fund the new account to pay for fees
-        let balance = Balance { coin: Coin::Serai, amount: Amount(1_000_000_000) };
-        serai
-          .publish(&serai.sign(
-            &insecure_pair_from_name("Ferdie"),
-            SeraiCoins::transfer(address, balance),
-            0,
-            Default::default(),
-          ))
-          .await
-          .unwrap();
-
-        (pair, address)
-      };
-
-      #[expect(clippy::inconsistent_digit_grouping)]
-      let amount = Amount(1_000_000_00);
-      let balance = ExternalBalance { coin: ExternalCoin::Bitcoin, amount };
-
-      let coin_block = BlockHash([0x33; 32]);
-      let block_included_in = batch(
-        &mut processors,
-        &participant_is,
-        Session(0),
-        &substrate_key,
-        Batch {
-          network: balance.coin.network(),
-          id: 0,
-          block: coin_block,
-          instructions: vec![InInstructionWithBalance {
-            instruction: InInstruction::Transfer(serai_addr),
-            balance,
-          }],
-        },
-      )
-      .await;
-
-      {
-        let block_included_in_hash =
-          serai.finalized_block_by_number(block_included_in).await.unwrap().unwrap().hash();
-
-        let serai = serai.as_of(block_included_in_hash);
-        let serai = serai.coins();
-        assert_eq!(
-          serai.coin_balance(Coin::Serai, serai_addr).await.unwrap(),
-          Amount(1_000_000_000)
-        );
-
-        // Verify the mint occurred as expected
-        assert_eq!(
-          serai.mint_events().await.unwrap(),
-          vec![CoinsEvent::Mint { to: serai_addr, balance: balance.into() }]
-        );
-        assert_eq!(serai.coin_supply(ExternalCoin::Bitcoin.into()).await.unwrap(), amount);
-        assert_eq!(
-          serai.coin_balance(ExternalCoin::Bitcoin.into(), serai_addr).await.unwrap(),
-          amount
-        );
-      }
-
-      // Trigger a burn
-      let out_instruction = OutInstructionWithBalance {
-        balance,
-        instruction: OutInstruction {
-          address: ExternalAddress::new(b"external".to_vec()).unwrap(),
-        },
-      };
+      // Fund the new account to pay for fees
+      let balance = Balance { coin: Coin::Serai, amount: Amount(1_000_000_000) };
+      // Eve is endowed within the genesis yet isn't a validator
+      let funder = insecure_account_pair_from_name("Eve");
       serai
-        .publish(&serai.sign(
-          &serai_pair,
-          SeraiCoins::burn_with_instruction(out_instruction.clone()),
-          0,
-          Default::default(),
-        ))
+        .publish_transaction(
+          &sign_tx(&serai, &funder, CoinsCall::transfer { to: address, coins: balance }, 0).await,
+        )
         .await
         .unwrap();
 
-      // TODO: We *really* need a helper for this pattern
-      let mut last_serai_block = block_included_in;
-      'outer: for _ in 0 .. 20 {
+      (pair, address)
+    };
+
+    #[expect(clippy::inconsistent_digit_grouping)]
+    let amount = Amount(1_000_000_00);
+    let balance = ExternalBalance { coin: ExternalCoin::Bitcoin, amount };
+
+    let coin_block = BlockHash([0x33; 32]);
+    let mut in_instructions = Batch::new(balance.coin.network(), 0, coin_block);
+    in_instructions
+      .push_instruction(InInstructionWithBalance {
+        instruction: InInstruction::Transfer { to: serai_addr },
+        balance,
+      })
+      .unwrap();
+    let block_included_in =
+      batch(&mut processors, &participant_is, Session(0), &substrate_key, in_instructions).await;
+
+    {
+      let block_included_in_hash =
+        serai.block_by_number(block_included_in).await.unwrap().unwrap().header.hash();
+
+      let state = serai.state().await.unwrap();
+      assert_eq!(state.balance(serai_addr, Coin::Serai).await.unwrap(), Amount(1_000_000_000));
+
+      // Verify the mint occurred as expected
+      assert_eq!(
+        serai
+          .events(block_included_in_hash)
+          .await
+          .unwrap()
+          .coins()
+          .mint_events()
+          .cloned()
+          .collect::<Vec<_>>(),
+        vec![CoinsEvent::Mint { to: serai_addr, coins: balance.into() }]
+      );
+      assert_eq!(state.supply(ExternalCoin::Bitcoin.into()).await.unwrap(), amount);
+      assert_eq!(state.balance(serai_addr, ExternalCoin::Bitcoin.into()).await.unwrap(), amount);
+    }
+
+    // Trigger a burn
+    let out_instruction = OutInstructionWithBalance {
+      balance,
+      instruction: OutInstruction::Transfer(
+        ExternalAddress::try_from(b"external".to_vec()).unwrap(),
+      ),
+    };
+    serai
+      .publish_transaction(
+        &sign_tx(
+          &serai,
+          &serai_pair,
+          CoinsCall::burn_with_instruction { instruction: out_instruction.clone() },
+          0,
+        )
+        .await,
+      )
+      .await
+      .unwrap();
+
+    // TODO: We *really* need a helper for this pattern
+    let mut last_serai_block = block_included_in;
+    'outer: for _ in 0 .. 20 {
+      tokio::time::sleep(Duration::from_secs(6)).await;
+      if github_ci() {
         tokio::time::sleep(Duration::from_secs(6)).await;
-        if std::env::var("GITHUB_CI") == Ok("true".to_owned()) {
-          tokio::time::sleep(Duration::from_secs(6)).await;
-        }
-
-        while last_serai_block <= serai.latest_finalized_block().await.unwrap().number() {
-          let burn_events = serai
-            .as_of(serai.finalized_block_by_number(last_serai_block).await.unwrap().unwrap().hash())
-            .coins()
-            .burn_with_instruction_events()
-            .await
-            .unwrap();
-
-          if !burn_events.is_empty() {
-            assert_eq!(burn_events.len(), 1);
-            assert_eq!(
-              burn_events[0],
-              CoinsEvent::BurnWithInstruction {
-                from: serai_addr,
-                instruction: out_instruction.clone()
-              }
-            );
-            break 'outer;
-          }
-          last_serai_block += 1;
-        }
       }
 
-      let last_serai_block =
-        serai.finalized_block_by_number(last_serai_block).await.unwrap().unwrap();
-      let last_serai_block_hash = last_serai_block.hash();
-      let serai = serai.as_of(last_serai_block_hash);
-      let serai = serai.coins();
-      assert_eq!(serai.coin_supply(ExternalCoin::Bitcoin.into()).await.unwrap(), Amount(0));
+      while last_serai_block <= serai.latest_finalized_block_number().await.unwrap() {
+        let events = serai
+          .events(serai.block_by_number(last_serai_block).await.unwrap().unwrap().header.hash())
+          .await
+          .unwrap();
+        let burn_events =
+          events.coins().burn_with_instruction_events().cloned().collect::<Vec<_>>();
+
+        if !burn_events.is_empty() {
+          assert_eq!(burn_events.len(), 1);
+          assert_eq!(
+            burn_events[0],
+            CoinsEvent::BurnWithInstruction {
+              from: serai_addr,
+              instruction: out_instruction.clone()
+            }
+          );
+          break 'outer;
+        }
+        last_serai_block += 1;
+      }
+    }
+
+    let last_serai_block_hash =
+      serai.block_by_number(last_serai_block).await.unwrap().unwrap().header.hash();
+    let state = serai.state().await.unwrap();
+    assert_eq!(state.supply(ExternalCoin::Bitcoin.into()).await.unwrap(), Amount(0));
+    assert_eq!(state.balance(serai_addr, ExternalCoin::Bitcoin.into()).await.unwrap(), Amount(0));
+
+    let mut plan_id = [0; 32];
+    OsRng.fill_bytes(&mut plan_id);
+    let plan_id = plan_id;
+
+    // We should now get a Block
+    for processor in &mut processors {
       assert_eq!(
-        serai.coin_balance(ExternalCoin::Bitcoin.into(), serai_addr).await.unwrap(),
-        Amount(0)
+        processor.recv_message().await,
+        messages::CoordinatorMessage::Substrate(messages::substrate::CoordinatorMessage::Block {
+          serai_block_number: last_serai_block,
+          batch: None,
+          burns: vec![out_instruction.clone()],
+        })
       );
 
-      let mut plan_id = [0; 32];
-      OsRng.fill_bytes(&mut plan_id);
-      let plan_id = plan_id;
+      // Send the ACK, claiming there's a plan to sign
+      processor
+        .send_message(messages::ProcessorMessage::Substrate(
+          messages::substrate::ProcessorMessage::SubstrateBlockAck {
+            block: last_serai_block_hash.0,
+            plans: vec![PlanMeta { session: Session(0), transaction_plan_id: plan_id }],
+          },
+        ))
+        .await;
+    }
 
-      // We should now get a SubstrateBlock
-      for processor in &mut processors {
-        assert_eq!(
-          processor.recv_message().await,
-          messages::CoordinatorMessage::Substrate(
-            messages::substrate::CoordinatorMessage::SubstrateBlock {
-              context: SubstrateContext {
-                serai_time: last_serai_block.time().unwrap() / 1000,
-                network_latest_finalized_block: coin_block,
-              },
-              block: last_serai_block.number(),
-              burns: vec![out_instruction.clone()],
-              batches: vec![],
-            }
-          )
-        );
-
-        // Send the ACK, claiming there's a plan to sign
-        processor
-          .send_message(messages::ProcessorMessage::Coordinator(
-            messages::coordinator::ProcessorMessage::SubstrateBlockAck {
-              block: last_serai_block.number(),
-              plans: vec![PlanMeta { session: Session(0), id: plan_id }],
-            },
-          ))
-          .await;
-      }
-
-      sign(&mut processors, &participant_is, Session(0), plan_id).await;
-    },
-    false,
-  )
+    sign(&mut processors, &participant_is, Session(0), plan_id).await;
+  })
   .await;
 }

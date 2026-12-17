@@ -1,16 +1,20 @@
-use core::future::Future;
+use core::{pin::Pin, future::Future};
 use std::{sync::OnceLock, collections::HashMap};
 
 use ciphersuite::WrappedGroup;
 
 use tokio::sync::Mutex;
 
-use dockertest::{
-  LogAction, LogPolicy, LogSource, LogOptions, StartPolicy, TestBodySpecification,
-  DockerOperations, DockerTest,
-};
+use dockertest::{StartPolicy, TestBodySpecification, DockerOperations, DockerTest};
+use serai_docker_tests::{fresh_logs_folder, log_options, provide_environment};
 
-use serai_docker_tests::fresh_logs_folder;
+use serai_abi::{
+  Call, SignedCalls, Transaction,
+  primitives::{
+    balance::{Amount, Balance},
+    coin::Coin,
+  },
+};
 
 use crate::*;
 
@@ -32,15 +36,30 @@ pub(crate) const THRESHOLD: usize = ((COORDINATORS * 2) / 3) + 1;
 // Provide a unique ID and ensures only one invocation occurs at a time.
 static UNIQUE_ID: OnceLock<Mutex<u16>> = OnceLock::new();
 
-#[async_trait::async_trait]
 pub(crate) trait TestBody: 'static + Send + Sync {
-  async fn body(&self, processors: Vec<Processor>);
+  fn body(&self, processors: Vec<Processor>) -> Pin<Box<dyn '_ + Send + Future<Output = ()>>>;
 }
-#[async_trait::async_trait]
 impl<F: Send + Future, TB: 'static + Send + Sync + Fn(Vec<Processor>) -> F> TestBody for TB {
-  async fn body(&self, processors: Vec<Processor>) {
-    (self)(processors).await;
+  fn body(&self, processors: Vec<Processor>) -> Pin<Box<dyn '_ + Send + Future<Output = ()>>> {
+    Box::pin(async move {
+      (self)(processors).await;
+    })
   }
+}
+
+pub async fn sign_tx(serai: &Serai, pair: &Pair, call: impl Into<Call>, nonce: u32) -> Transaction {
+  let genesis = serai.block_by_number(0).await.unwrap().unwrap().header.hash();
+  serai
+    .sign_tx(
+      pair,
+      SignedCalls::try_from(vec![call.into()]).unwrap(),
+      None,
+      genesis,
+      nonce,
+      Balance { coin: Coin::Serai, amount: Amount(100_000) },
+    )
+    .await
+    .unwrap()
 }
 
 fn name(i: usize) -> &'static str {
@@ -55,22 +74,26 @@ fn name(i: usize) -> &'static str {
   }
 }
 
-pub(crate) async fn new_test(test_body: impl TestBody, fast_epoch: bool) {
+pub(crate) async fn new_test(test_body: impl TestBody) {
   let mut unique_id_lock = UNIQUE_ID.get_or_init(|| Mutex::new(0)).lock().await;
 
   let mut coordinators = vec![];
+  // each message queue and coordinator environments, respectively.
+  let mut environments = vec![];
   let mut test = DockerTest::new().with_network(dockertest::Network::Isolated);
   let mut coordinator_compositions = vec![];
   // Spawn one extra coordinator which isn't in-set
   #[expect(clippy::range_plus_one)]
   for i in 0 .. (COORDINATORS + 1) {
     let name = name(i);
-    let serai_composition = serai_composition(name, fast_epoch);
+    let serai_composition = serai_composition(name);
 
-    let (processor_key, message_queue_keys, message_queue_composition) =
+    let (processor_key, message_queue_keys, message_queue_composition, message_queue_environment) =
       serai_message_queue_tests::instance();
 
-    let coordinator_composition = coordinator_instance(name, processor_key);
+    let (coordinator_composition, coordinator_environment) =
+      coordinator_instance(name, processor_key);
+    environments.push((message_queue_environment, coordinator_environment));
 
     // Give every item in this stack a unique ID
     // Uses a Mutex as we can't generate a 8-byte random ID without hitting hostname length limits
@@ -96,15 +119,7 @@ pub(crate) async fn new_test(test_body: impl TestBody, fast_epoch: bool) {
         composition
           .set_start_policy(StartPolicy::Strict)
           .set_handle(handle.clone())
-          .set_log_options(Some(LogOptions {
-            action: if std::env::var("GITHUB_CI") == Ok("true".to_owned()) {
-              LogAction::Forward
-            } else {
-              LogAction::ForwardToFile { path: logs_path.clone() }
-            },
-            policy: LogPolicy::Always,
-            source: LogSource::Both,
-          })),
+          .set_log_options(Some(log_options(logs_path.clone()))),
       );
 
       handles.insert(name, handle);
@@ -128,12 +143,14 @@ pub(crate) async fn new_test(test_body: impl TestBody, fast_epoch: bool) {
   struct Context {
     pending_coordinator_compositions: Mutex<Vec<TestBodySpecification>>,
     handles_and_keys: Vec<(Handles, <Ristretto as WrappedGroup>::F)>,
+    environments: Vec<(HashMap<String, String>, HashMap<String, String>)>,
     test_body: Box<dyn TestBody>,
   }
   static CONTEXT: OnceLock<Mutex<Option<Context>>> = OnceLock::new();
   *CONTEXT.get_or_init(|| Mutex::new(None)).lock().await = Some(Context {
     pending_coordinator_compositions: Mutex::new(coordinator_compositions),
     handles_and_keys: coordinators,
+    environments,
     test_body: Box::new(test_body),
   });
 
@@ -153,33 +170,32 @@ pub(crate) async fn new_test(test_body: impl TestBody, fast_epoch: bool) {
     }
 
     let context_lock = CONTEXT.get().unwrap().lock().await;
-    let Context { pending_coordinator_compositions, handles_and_keys: coordinators, test_body } =
-      context_lock.as_ref().unwrap();
+    let Context {
+      pending_coordinator_compositions,
+      handles_and_keys: coordinators,
+      environments,
+      test_body,
+    } = context_lock.as_ref().unwrap();
 
     // Check if there is a coordinator left
     let maybe_coordinator = {
       let mut remaining = pending_coordinator_compositions.lock().await;
-      let maybe_coordinator = if !remaining.is_empty() {
+      let maybe_coordinator = (!remaining.is_empty()).then(|| {
         let handles = coordinators[coordinators.len() - remaining.len()].0.clone();
         let composition = remaining.remove(0);
-        Some((composition, handles))
-      } else {
-        None
-      };
+        (composition, handles)
+      });
       drop(remaining);
       maybe_coordinator
     };
 
-    if let Some((mut composition, handles)) = maybe_coordinator {
+    if let Some((composition, handles)) = maybe_coordinator {
       let network = {
         let outer_ops = outer_ops.lock().await;
         let outer_ops = outer_ops.as_ref().unwrap();
         // Spawn it by building another DockerTest which recursively calls this function
         // TODO: Spawn this outside of DockerTest so we can remove the recursion
         let serai_container = outer_ops.handle(&handles.serai);
-        composition.modify_env("SERAI_HOSTNAME", serai_container.ip());
-        let message_queue_container = outer_ops.handle(&handles.message_queue);
-        composition.modify_env("MESSAGE_QUEUE_RPC", message_queue_container.ip());
 
         format!("container:{}", serai_container.name())
       };
@@ -194,6 +210,22 @@ pub(crate) async fn new_test(test_body: impl TestBody, fast_epoch: bool) {
     } else {
       let outer_ops = outer_ops.lock().await.take().unwrap();
 
+      // provide every service with its environment.
+      for ((handles, _), (message_queue_environment, coordinator_environment)) in
+        coordinators.iter().zip(environments)
+      {
+        let serai_container = outer_ops.handle(&handles.serai);
+        let message_queue_container = outer_ops.handle(&handles.message_queue);
+        provide_environment(message_queue_container, message_queue_environment).await;
+
+        let mut coordinator_environment = coordinator_environment.clone();
+        coordinator_environment
+          .insert("SERAI_HOSTNAME".to_owned(), serai_container.ip().to_string());
+        coordinator_environment
+          .insert("MESSAGE_QUEUE_RPC".to_owned(), message_queue_container.ip().to_string());
+        provide_environment(serai_container, &coordinator_environment).await;
+      }
+
       // Wait for the Serai node to boot, and for the Tendermint chain to get past the first block
       // TODO: Replace this with a Coordinator RPC we can query
       tokio::time::sleep(Duration::from_mins(1)).await;
@@ -202,7 +234,8 @@ pub(crate) async fn new_test(test_body: impl TestBody, fast_epoch: bool) {
       let mut processors: Vec<Processor> = vec![];
       for (i, (handles, key)) in coordinators.iter().enumerate() {
         processors.push(
-          Processor::new(name(i), ExternalNetworkId::Bitcoin, &outer_ops, handles.clone(), *key).await,
+          Processor::new(name(i), ExternalNetworkId::Bitcoin, &outer_ops, handles.clone(), *key)
+            .await,
         );
       }
 
@@ -213,12 +246,17 @@ pub(crate) async fn new_test(test_body: impl TestBody, fast_epoch: bool) {
   test.run_async(spawn_coordinator_or_run_test).await;
 }
 
+#[expect(clippy::disallowed_methods)]
+pub(crate) fn github_ci() -> bool {
+  std::env::var("GITHUB_CI") == Ok("true".to_owned())
+}
+
 // TODO: Don't use a pessimistic sleep
-// Use an RPC to enaluate if a condition was met, with the following time being a timeout
+// Use an RPC to evaluate if a condition was met, with the following time being a timeout
 // https://github.com/serai-dex/serai/issues/340
 pub(crate) async fn wait_for_tributary() {
   tokio::time::sleep(Duration::from_secs(15)).await;
-  if std::env::var("GITHUB_CI") == Ok("true".to_owned()) {
+  if github_ci() {
     tokio::time::sleep(Duration::from_secs(6)).await;
   }
 }

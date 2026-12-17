@@ -112,7 +112,7 @@ members = [
   "tests/shim-rpc",
   "tests/docker",
   # TODO "tests/processor",
-  # TODO "tests/coordinator",
+  "tests/coordinator",
   "tests/substrate",
   # TODO "tests/full-stack",
   "tests/reproducible-runtime",

@@ -368,7 +368,7 @@ impl<Storage: SessionsStorage> Sessions for Storage {
       // We do not use `selected_validators` but read it from the database to emit this event with
       // the same ordering we'll have when reading these validators from the database
       validators: Storage::SelectedValidators::iter_prefix(latest_decided_set)
-        .map(|(validator, (_aux_key, key_shares))| (validator, key_shares))
+        .map(|(_validator, (aux_key, key_shares))| (aux_key.into(), key_shares))
         .collect(),
     });
 

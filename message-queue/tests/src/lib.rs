@@ -16,6 +16,7 @@ pub fn instance() -> (
   MessageQueuePrivateKey,
   HashMap<ExternalNetworkId, MessageQueuePrivateKey>,
   TestBodySpecification,
+  HashMap<String, String>,
 ) {
   serai_docker_tests::build("message-queue".to_owned());
 
@@ -32,29 +33,27 @@ pub fn instance() -> (
     policy: LogPolicy::Always,
     source: LogSource::Both,
   }))
-  .replace_env(
-    [
-      ("COORDINATOR_KEY".to_owned(), hex::encode((Ristretto::generator() * coord_key).to_bytes())),
-      (
-        "BITCOIN_KEY".to_owned(),
-        hex::encode((Ristretto::generator() * priv_keys[&ExternalNetworkId::Bitcoin]).to_bytes()),
-      ),
-      (
-        "ETHEREUM_KEY".to_owned(),
-        hex::encode((Ristretto::generator() * priv_keys[&ExternalNetworkId::Ethereum]).to_bytes()),
-      ),
-      (
-        "MONERO_KEY".to_owned(),
-        hex::encode((Ristretto::generator() * priv_keys[&ExternalNetworkId::Monero]).to_bytes()),
-      ),
-      ("DB_PATH".to_owned(), "./message-queue-db".to_owned()),
-      ("RUST_LOG".to_owned(), "serai_message_queue=trace,".to_owned()),
-    ]
-    .into(),
-  )
   .set_publish_all_ports(true);
 
-  (coord_key, priv_keys, composition)
+  let environment = [
+    ("COORDINATOR_KEY".to_owned(), hex::encode((Ristretto::generator() * coord_key).to_bytes())),
+    (
+      "BITCOIN_KEY".to_owned(),
+      hex::encode((Ristretto::generator() * priv_keys[&ExternalNetworkId::Bitcoin]).to_bytes()),
+    ),
+    (
+      "ETHEREUM_KEY".to_owned(),
+      hex::encode((Ristretto::generator() * priv_keys[&ExternalNetworkId::Ethereum]).to_bytes()),
+    ),
+    (
+      "MONERO_KEY".to_owned(),
+      hex::encode((Ristretto::generator() * priv_keys[&ExternalNetworkId::Monero]).to_bytes()),
+    ),
+    ("DB_PATH".to_owned(), "./message-queue-db".to_owned()),
+  ]
+  .into();
+
+  (coord_key, priv_keys, composition, environment)
 }
 
 #[test]
@@ -66,10 +65,14 @@ fn basic_functionality() {
   use serai_message_queue_client::{Service, Metadata, Client};
 
   let mut test = DockerTest::new().with_network(dockertest::Network::Isolated);
-  let (coord_key, priv_keys, composition) = instance();
+  let (coord_key, priv_keys, composition, environment) = instance();
   test.provide_container(composition);
   test.run(async move |ops| {
     tokio::time::timeout(core::time::Duration::from_mins(1), async move {
+      // Provide the message-queue with its environment.
+      serai_docker_tests::provide_environment(ops.handle("serai-dev-message-queue"), &environment)
+        .await;
+
       // Sleep for a second for the message-queue to boot
       // It isn't an error to start immediately, it just silences an error
       tokio::time::sleep(core::time::Duration::from_secs(1)).await;

@@ -40,7 +40,7 @@ impl Environment {
       let mut chars = secrets.iter().copied().map(char::from);
 
       let mut result = HashMap::new();
-      {
+      loop {
         match chars.next() {
           Some('"') => {
             let mut key = String::new();

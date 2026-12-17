@@ -18,4 +18,12 @@ workspace = true
 
 [dependencies]
 jiff = { version = "1", default-features = false, features = ["std"] }
+rand_core = { version = "0.6", default-features = false, features = ["std"] }
+
+blake2 = { version = "0.10", default-features = false, features = ["std"] }
+chacha20 = { version = "0.9", default-features = false }
+curve25519-dalek = { version = ">= 4.0, < 4.2", default-features = false, features = ["alloc", "precomputed-tables", "rand_core"] }
+
+chrono = "0.4"
+tokio = { version = "1", default-features = false, features = ["io-util", "net", "time"] }
 dockertest = "0.5"
