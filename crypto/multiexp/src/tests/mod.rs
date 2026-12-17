@@ -11,12 +11,15 @@ use group::Group;
 use k256::ProjectivePoint;
 use dalek_ff_group::EdwardsPoint;
 
-use crate::{straus, straus_vartime, pippenger, pippenger_vartime, multiexp, multiexp_vartime};
+use crate::{straus, straus_vartime, pippenger_vartime, multiexp, multiexp_vartime};
 
 #[cfg(feature = "batch")]
 mod batch;
 #[cfg(feature = "batch")]
 use batch::test_batch;
+
+mod precomputation;
+use precomputation::{test_precomputed_tables, test_precomputed_tables_affine};
 
 fn test_multiexp<G: Zeroize + ConditionallySelectable + Group<Scalar: Zeroize + PrimeFieldBits>>() {
   let test = |pairs: &[_], sum| {
@@ -29,8 +32,9 @@ fn test_multiexp<G: Zeroize + ConditionallySelectable + Group<Scalar: Zeroize + 
       for window in 1 .. 8 {
         assert_eq!(straus(pairs, window), sum);
         assert_eq!(straus_vartime(pairs, window), sum);
-        assert_eq!(pippenger(pairs, window), sum);
-        assert_eq!(pippenger_vartime(pairs, window), sum);
+      }
+      for window in 1 ..= 15 {
+        assert_eq!(pippenger_vartime::<G, _>(pairs, window), sum);
       }
     }
   };
@@ -41,6 +45,9 @@ fn test_multiexp<G: Zeroize + ConditionallySelectable + Group<Scalar: Zeroize + 
   // Test an multiexp of identity/zero elements is identity
   test(&[(G::Scalar::ZERO, G::generator())], G::identity());
   test(&[(G::Scalar::ONE, G::identity())], G::identity());
+
+  // Test the largest scalar
+  test(&[(-G::Scalar::ONE, G::generator())], -G::generator());
 
   // Test a variety of multiexp sizes
   let mut pairs = Vec::with_capacity(1000);
@@ -63,6 +70,8 @@ fn test_multiexp<G: Zeroize + ConditionallySelectable + Group<Scalar: Zeroize + 
 #[test]
 fn test_secp256k1() {
   test_multiexp::<ProjectivePoint>();
+  test_precomputed_tables::<ProjectivePoint>();
+  test_precomputed_tables_affine::<ProjectivePoint>();
   #[cfg(feature = "batch")]
   test_batch::<ProjectivePoint>();
 }
@@ -70,6 +79,7 @@ fn test_secp256k1() {
 #[test]
 fn test_ed25519() {
   test_multiexp::<EdwardsPoint>();
+  test_precomputed_tables::<EdwardsPoint>();
   #[cfg(feature = "batch")]
   test_batch::<EdwardsPoint>();
 }
@@ -123,7 +133,7 @@ fn benchmark() {
         if straus_bool {
           assert_eq!(straus(&pairs, current), sum);
         } else {
-          assert_eq!(pippenger(&pairs, current), sum);
+          assert_eq!(pippenger_vartime::<G, _>(&pairs, current), sum);
         }
       }
       let current_per = now.elapsed().as_micros() / u128::try_from(pairs.len()).unwrap();
@@ -133,7 +143,7 @@ fn benchmark() {
         if straus_bool {
           assert_eq!(straus(&pairs, current + 1), sum);
         } else {
-          assert_eq!(pippenger(&pairs, current + 1), sum);
+          assert_eq!(pippenger_vartime::<G, _>(&pairs, current + 1), sum);
         }
       }
       let next_per = now.elapsed().as_micros() / u128::try_from(pairs.len()).unwrap();

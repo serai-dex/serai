@@ -26,6 +26,7 @@ subtle = { version = "2.4", default-features = false }
 # `ff` requires `bitvec` requires `wyz 0.5.0` which requires `tap 1.0.1` but only specifies `tap 1.0.0`
 tap = { version = "1.0.1", default-features = false }
 ff = { version = "0.13", default-features = false, features = ["bits"] }
+bitvec = { version = "1", default-features = false }
 group = { version = "0.13", default-features = false }
 
 rand_core = { version = "0.6", default-features = false, optional = true }
