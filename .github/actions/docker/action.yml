@@ -16,7 +16,7 @@ runs:
         sudo apt install -y uidmap
 
     - name: Install rootless Docker (Linux)
-      uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # 5.7.0
+      uses: docker/setup-docker-action@73d4724fbf5a35e09681793722cf06186c27f833 # 5.8.0
       if: runner.os == 'Linux'
       with:
         rootless: true
@@ -44,25 +44,28 @@ runs:
         if [ $(uname -m) = "x86_64" ]; then
           # On Intel CPUs, where we can use the Virtualization Framework, we do so
           echo "LIMA_START_ARGS=--vm-type=vz --mount-type=virtiofs" >> "$GITHUB_ENV"
+        else
+          # m1 chips, as seen in GitHub's CI, don't support nested hardware virtualization.
+          # We have to use QEMU for VMs accordingly.
+          brew install qemu
+          echo "LIMA_START_ARGS=--vm-type=qemu" >> "$GITHUB_ENV"
+
+          # We need `-machine virt` to stop Lima from providing `accel=hvf`due to this
+          # [QEMU issue](https://gitlab.com/qemu-project/qemu/-/issues/2981).
+          #
+          # We also need `-cpu *` to stop Lima from providing `-cpu host` as:
+          # 1) `-cpu host` requires `kvm` or `hvf` (which we don't have)
+          # 2) `-cpu host` implies `host-phys-bits=on` which is borked in this environment
+          # For which CPU to actually emulate, we choose what will be the most performant.
+          #
+          # We accomplish both of these goals with the methodology from
+          # [this comment](https://github.com/lima-vm/lima/pull/3173#issuecomment-2623130310).
+          echo "QEMU_SYSTEM_AARCH64=qemu-system-aarch64 -machine virt -cpu max,pmu=off,sve=on,sve128=on,sme=off,pauth=off" >> "$GITHUB_ENV"
         fi
 
     - name: Install Docker (macOS)
-      uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # 5.7.0
+      uses: docker/setup-docker-action@73d4724fbf5a35e09681793722cf06186c27f833 # 5.8.0
       if: runner.os == 'macOS'
-      env:
-        # m1 chips, as seen in the GitHub CI, don't support nested hardware virtualization.
-        #
-        # We need `-machine virt` to stop Lima from providing `accel=hvf`due to this
-        # [QEMU issue](https://gitlab.com/qemu-project/qemu/-/issues/2981).
-        #
-        # We also need `-cpu *` to stop Lima from providing `-cpu host` as:
-        # 1) `-cpu host` requires `kvm` or `hvf` (which we don't have)
-        # 2) `-cpu host` implies `host-phys-bits=on` which is borked in this environment
-        # From which CPU to actually emulate, we choose what will be the most performant.
-        #
-        # We accomplish both of these goals with the methodology from
-        # [this comment](https://github.com/lima-vm/lima/pull/3173#issuecomment-2623130310).
-        QEMU_SYSTEM_AARCH64: "qemu-system-aarch64 -machine virt -cpu max,pmu=off,sve=on,sve128=on,sme=off,pauth=off"
       with:
         set-host: true
 
