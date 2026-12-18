@@ -45,12 +45,16 @@ impl Request {
     let mut formatted = format!("{username}:{password}");
     let mut encoded = Base64::encode_string(formatted.as_bytes());
     formatted.zeroize();
-    self.request.headers_mut().insert(
-      hyper::header::AUTHORIZATION,
-      HeaderValue::from_str(&format!("Basic {encoded}"))
-        .expect("couldn't form header from base64-encoded string"),
-    );
+
+    let mut formatted = format!("Basic {encoded}");
     encoded.zeroize();
+
+    let mut header =
+      HeaderValue::from_str(&formatted).expect("couldn't form header from base64-encoded string");
+    let () = header.set_sensitive(true);
+    formatted.zeroize();
+
+    self.request.headers_mut().insert(hyper::header::AUTHORIZATION, header);
   }
 
   /// Use basic authentication with this request, as parsed from the URI.
