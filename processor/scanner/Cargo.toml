@@ -16,6 +16,9 @@ rustdoc-args = ["--cfg", "docsrs"]
 [lints]
 workspace = true
 
+[features]
+test-utils = []
+
 [dependencies]
 # Encoders
 hex = { version = "0.4", default-features = false, features = ["std"] }
