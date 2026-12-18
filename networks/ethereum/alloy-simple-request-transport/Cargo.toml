@@ -1,7 +1,7 @@
 [package]
 name = "alloy-simple-request-transport"
 version = "0.1.1"
-description = "A transport for alloy based off simple-request"
+description = "A transport for alloy based on simple-request"
 license = "MIT"
 repository = "https://github.com/serai-dex/serai/tree/develop/networks/ethereum/alloy-simple-request-transport"
 authors = ["Luke Parker <lukeparker5132@gmail.com>"]

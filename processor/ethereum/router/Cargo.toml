@@ -26,6 +26,7 @@ alloy-core = { version = "1", default-features = false }
 alloy-sol-types = { version = "1", default-features = false }
 alloy-sol-macro = { version = "1", default-features = false }
 
+alloy-eips = { version = "2", default-features = false }
 alloy-consensus = { version = "2", default-features = false }
 
 alloy-rpc-types-eth = { version = "2", default-features = false }
@@ -48,7 +49,7 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 [build-dependencies]
 build-solidity-contracts = { path = "../../../networks/ethereum/build-contracts", default-features = false }
 
-syn = { version = "2", default-features = false, features = ["proc-macro"] }
+syn = { version = "3", default-features = false, features = ["proc-macro"] }
 
 syn-solidity = { version = "1", default-features = false }
 alloy-sol-macro-input = { version = "1", default-features = false }

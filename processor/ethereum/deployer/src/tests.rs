@@ -33,7 +33,7 @@ async fn test_deployer() {
 
     // Deploy the Deployer
     {
-      let deployment_tx = Deployer::deployment_tx();
+      let deployment_tx = Deployer::deployment_transaction();
       let gas_programmed = deployment_tx.tx().gas_limit;
       let receipt = ethereum_test_primitives::publish_tx(&provider, deployment_tx).await;
       assert!(receipt.status());

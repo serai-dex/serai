@@ -8,7 +8,7 @@ use std::sync::Arc;
 use alloy_core::primitives::{hex, Address, U256, Bytes, TxKind};
 use alloy_consensus::{Signed, TxLegacy};
 
-use alloy_sol_types::SolCall as _;
+use alloy_sol_types::{SolCall as _, abi::AbiDecoderConfig};
 
 use alloy_rpc_types_eth::{TransactionInput, TransactionRequest};
 use alloy_transport::{TransportErrorKind, RpcError};
@@ -51,7 +51,7 @@ impl Deployer {
   /// The account this transaction is sent from (which is populated in `from`) must be sufficiently
   /// funded for this transaction to be submitted. This account has no known private key to anyone
   /// so ETH sent can be neither misappropriated nor returned.
-  pub fn deployment_tx() -> Signed<TxLegacy> {
+  pub fn deployment_transaction() -> Signed<TxLegacy> {
     let initcode = Bytes::from_static(INITCODE);
 
     // Legacy transactions are used to ensure the widest possible degree of support across EVMs
@@ -95,8 +95,9 @@ impl Deployer {
 
   /// Obtain the deterministic address for this contract.
   pub fn address() -> Address {
-    let deployer_deployer =
-      Self::deployment_tx().recover_signer().expect("deployment_tx didn't have a valid signature");
+    let deployer_deployer = Self::deployment_transaction()
+      .recover_signer()
+      .expect("`deployment_transaction` didn't have a valid signature");
     Address::create(&deployer_deployer, 0)
   }
 
@@ -139,7 +140,11 @@ impl Deployer {
       abi::Deployer::deploymentsCall::new((init_code_hash.into(),)).abi_encode().into(),
     ));
     let bytes = self.0.call(call).await?;
-    let deployment = abi::Deployer::deploymentsCall::abi_decode_returns(&bytes).map_err(|e| {
+    let abi_config = AbiDecoderConfig::new().memory_limit(128).recursion_limit(1).strict(true);
+    let deployment = abi::Deployer::deploymentsCall::abi_decode_returns_with_config(
+      &bytes, abi_config,
+    )
+    .map_err(|e| {
       TransportErrorKind::Custom(
         format!("node returned a non-address for function returning address: {e:?}").into(),
       )

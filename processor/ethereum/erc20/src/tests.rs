@@ -20,7 +20,7 @@ fn abi_decode_panic() {
     The following code panics with alloy-core 0.8, when the validate flag (commented out) is set to
     `false`. This flag was removed with alloy-core 1.0, leaving the default behavior of
     `abi_decode` to be `validate = false`. This test was added to ensure when we removed our
-    practice of `validate = true`, we didn't open ourselves up this as a DoS risk.
+    practice of `validate = true`, we didn't open ourselves up to this as a DoS risk.
   */
   assert!(
     crate::SeraiIERC20Calls::abi_decode(

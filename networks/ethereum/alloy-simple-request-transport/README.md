@@ -1,4 +1,4 @@
-# Alloy Simple Request Transport
+# Alloy `simple-request`` Transport
 
-A transport for alloy based on simple-request, a small HTTP client built around
-hyper.
+A transport for [`alloy`](https://docs.rs/alloy) based on
+[`simple-request`](https://docs.rs/simple-request), a small HTTP client.

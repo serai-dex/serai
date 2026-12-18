@@ -1,5 +1,6 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![doc = include_str!("../README.md")]
+#![deny(missing_docs)]
 
 use core::task;
 use std::io;
@@ -11,6 +12,7 @@ use simple_request::{hyper, Error, Request, TokioClient as Client};
 
 use tower::Service;
 
+/// [`simple_request::Client`] wrapped to be used with [`alloy_transport`].
 #[derive(Clone, Debug)]
 pub struct SimpleRequest {
   client: Client,
@@ -18,6 +20,10 @@ pub struct SimpleRequest {
 }
 
 impl SimpleRequest {
+  /// Construct a new transport to the stated URL.
+  ///
+  /// This relies on [`simple_request::Client::with_connection_pool`] internally. Please defer to
+  /// its documentation for more information.
   pub fn new(url: String) -> Result<Self, Error> {
     Ok(Self { client: Client::with_connection_pool()?, url })
   }

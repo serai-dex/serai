@@ -6,7 +6,7 @@ use group::ff::{Field as _, PrimeField as _};
 use k256::{Scalar, ProjectivePoint};
 
 use alloy_core::primitives::Address;
-use alloy_sol_types::SolCall as _;
+use alloy_sol_types::{SolCall as _, abi::AbiDecoderConfig};
 
 use alloy_simple_request_transport::SimpleRequest;
 use alloy_rpc_types_eth::{TransactionInput, TransactionRequest};
@@ -81,7 +81,8 @@ async fn call_verify(
     .into(),
   ));
   let bytes = provider.call(call).await.unwrap();
-  abi::verifyCall::abi_decode_returns(&bytes).unwrap()
+  let abi_config = AbiDecoderConfig::new().memory_limit(128).recursion_limit(1).strict(true);
+  abi::verifyCall::abi_decode_returns_with_config(&bytes, abi_config).unwrap()
 }
 
 #[tokio::test]

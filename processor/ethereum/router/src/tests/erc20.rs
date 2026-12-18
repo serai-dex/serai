@@ -1,5 +1,5 @@
 use alloy_core::primitives::{hex, Address, U256, Bytes, TxKind};
-use alloy_sol_types::{SolValue as _, SolCall as _};
+use alloy_sol_types::{SolValue as _, SolCall as _, abi::AbiDecoderConfig};
 
 use alloy_consensus::TxLegacy;
 
@@ -17,6 +17,9 @@ use crate::tests::Test;
 mod abi {
   alloy_sol_macro::sol!("contracts/tests/ERC20.sol");
 }
+
+const ABI_DECODE_RETURNS_CONFIG: AbiDecoderConfig =
+  AbiDecoderConfig::new().memory_limit(128).recursion_limit(1).strict(true);
 
 pub struct Erc20(Address);
 impl Erc20 {
@@ -86,13 +89,21 @@ impl Erc20 {
     let call = TransactionRequest::default().to(self.0).input(TransactionInput::new(
       abi::TestERC20::balanceOfCall::new((account,)).abi_encode().into(),
     ));
-    U256::abi_decode(&test.provider.call(call).await.unwrap()).unwrap()
+    U256::abi_decode_with_config(
+      &test.provider.call(call).await.unwrap(),
+      ABI_DECODE_RETURNS_CONFIG,
+    )
+    .unwrap()
   }
 
   pub(crate) async fn router_approval(&self, test: &Test, account: Address) -> U256 {
     let call = TransactionRequest::default().to(self.0).input(TransactionInput::new(
       abi::TestERC20::allowanceCall::new((test.router.address(), account)).abi_encode().into(),
     ));
-    U256::abi_decode(&test.provider.call(call).await.unwrap()).unwrap()
+    U256::abi_decode_with_config(
+      &test.provider.call(call).await.unwrap(),
+      ABI_DECODE_RETURNS_CONFIG,
+    )
+    .unwrap()
   }
 }

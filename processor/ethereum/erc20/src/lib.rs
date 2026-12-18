@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use alloy_core::primitives::{Address, U256};
 
-use alloy_sol_types::{SolInterface as _, SolEvent as _};
+use alloy_sol_types::{SolInterface as _, SolEvent as _, abi::AbiDecoderConfig};
 
 use alloy_rpc_types_eth::{Log, Filter, TransactionTrait as _};
 use alloy_transport::{TransportErrorKind, RpcError};
@@ -64,6 +64,34 @@ pub struct TopLevelTransfers {
   pub transfers: Vec<TopLevelTransfer>,
 }
 
+const LOG_DECODE_CONFIG: AbiDecoderConfig =
+  AbiDecoderConfig::new().memory_limit(128).recursion_limit(1).strict(true);
+
+const ABI_DECODE_CONFIG_IGNORING_INSTRUCTION: AbiDecoderConfig = AbiDecoderConfig::new()
+  .memory_limit(128)
+  .recursion_limit(1)
+  .strict(true)
+  .validate_allow_trailing_bytes(true);
+
+/*
+  This attempts to bound the amount of memory to be more than any valid transaction would consume,
+  without the ability to allocate a large amount of memory without actually providing the
+  corresponding bytes (e.g. declaring a 1 PB byte sequence but then terminating the input stream).
+
+  If we assume one byte of calldata costs at least one gas (as it currently does), then the
+  per-transaction gas limit is greater than the per-transaction calldata limit. We apply a further
+  scaling by `2` for any overruns internal to the ABI decoder.
+*/
+const ABI_DECODE_CONFIG_WITH_INSTRUCTION: AbiDecoderConfig = AbiDecoderConfig::new()
+  .memory_limit({
+    let pow = 24u32;
+    assert!(2u64.pow(pow) == alloy_eips::eip7825::MAX_TX_GAS_LIMIT_OSAKA);
+    // 32 MiB
+    2 * 2usize.pow(pow)
+  })
+  .recursion_limit(2)
+  .strict(true);
+
 /// A view for an ERC20 contract.
 #[derive(Clone, Debug)]
 pub struct Erc20;
@@ -98,20 +126,24 @@ impl Erc20 {
           "node didn't have the transaction which emitted a log it had".to_owned().into(),
         )
       })?;
+    let transaction = transaction.inner;
 
     // If this transaction didn't call this ERC20 at a top-level, return
-    if transaction.inner.to() != Some(erc20) {
+    if transaction.to() != Some(erc20) {
       return Ok(None);
     }
 
-    let Ok(call) = IERC20Calls::abi_decode(transaction.inner.input()) else {
+    let Ok(call) = IERC20Calls::abi_decode_with_config(
+      transaction.input(),
+      ABI_DECODE_CONFIG_IGNORING_INSTRUCTION,
+    ) else {
       return Ok(None);
     };
 
     // Extract the top-level call's from/to/value
     #[expect(clippy::wildcard_enum_match_arm)]
     let (from, to, value) = match call {
-      IERC20Calls::transfer(transferCall { to, value }) => (transaction.inner.signer(), to, value),
+      IERC20Calls::transfer(transferCall { to, value }) => (transaction.signer(), to, value),
       IERC20Calls::transferFrom(transferFromCall { from, to, value }) => (from, to, value),
       // Treat any other function selectors as unrecognized
       _ => return Ok(None),
@@ -119,28 +151,36 @@ impl Erc20 {
 
     // Find the log for this top-level transfer
     for log in transfer_logs {
-      // Since the caller is responsible for filtering these to `Transfer` events, we can assume
-      // this is a non-compliant ERC20 or an error with the logs fetched. We assume ERC20
-      // compliance here, making this an RPC error
-      let log = log.log_decode::<Transfer>().map_err(|_| {
-        TransportErrorKind::Custom("log didn't include a valid transfer event".to_owned().into())
-      })?;
-
       let block_hash = log.block_hash.ok_or_else(|| {
         TransportErrorKind::Custom("log didn't have its block hash set".to_owned().into())
       })?;
       let log_index = log.log_index.ok_or_else(|| {
         TransportErrorKind::Custom("log didn't have its index set".to_owned().into())
       })?;
-      let log = log.inner.data;
 
-      // Ensure the top-level transfer is equivalent to the transfer this log represents
-      if !((log.from == from) && (log.to == to) && (log.value == value)) {
-        continue;
+      {
+        /*
+          Since the caller is responsible for filtering these to `Transfer` events, we can assume
+          this is a non-compliant ERC20 or an error with the logs fetched. We assume ERC20
+          compliance here, making this an RPC error.
+        */
+        let log =
+          Transfer::decode_log_with_config(&log.inner, LOG_DECODE_CONFIG).map_err(|_| {
+            TransportErrorKind::Custom(
+              "log didn't include a valid transfer event".to_owned().into(),
+            )
+          })?;
+        // Ensure the top-level transfer is equivalent to the transfer this log represents
+        if !((log.from == from) && (log.to == to) && (log.value == value)) {
+          continue;
+        }
       }
 
       // Read the data appended after
-      let data = if let Ok(call) = SeraiIERC20Calls::abi_decode(transaction.inner.input()) {
+      let data = if let Ok(call) = SeraiIERC20Calls::abi_decode_with_config(
+        transaction.input(),
+        ABI_DECODE_CONFIG_WITH_INSTRUCTION,
+      ) {
         match call {
           SeraiIERC20Calls::transferWithInInstruction01BB244A8A(
             transferWithInInstructionCall { inInstruction, .. },
@@ -158,8 +198,8 @@ impl Erc20 {
       return Ok(Some(TopLevelTransfer {
         id: LogIndex { block_hash: *block_hash, index_within_block: log_index },
         transaction_hash,
-        from: log.from,
-        amount: log.value,
+        from,
+        amount: value,
         data,
       }));
     }

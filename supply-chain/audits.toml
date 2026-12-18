@@ -120,6 +120,11 @@ criteria = "safe-to-deploy"
 delta = "1.6.0 -> 1.7.3"
 notes = "Solely a version bump"
 
+[[audits.alloy-core]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.7.3 -> 1.8.1"
+
 [[audits.alloy-eip2930]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -195,6 +200,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.4.11 -> 0.4.13"
 
+[[audits.alloy-eip7928]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.4.13 -> 0.4.14"
+
 [[audits.alloy-eips]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -260,6 +270,15 @@ criteria = "safe-to-deploy"
 delta = "1.7.0 -> 1.7.3"
 notes = "Solely a version bump"
 
+[[audits.alloy-json-abi]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.7.3 -> 1.8.1"
+notes = """
+It is difficult to confirm the exact correctness of these changes. They appear
+to tighten accepted input, with nothing appearing malicious or a concern.
+"""
+
 [[audits.alloy-json-rpc]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -309,6 +328,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "2.7.0 -> 2.8.0"
 notes = "Solely a version bump"
+
+[[audits.alloy-json-rpc]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.8.0 -> 2.9.0"
 
 [[audits.alloy-network]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -472,6 +496,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.7.2 -> 1.7.3"
 
+[[audits.alloy-primitives]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.7.3 -> 1.8.1"
+
 [[audits.alloy-provider]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -576,6 +605,11 @@ criteria = "safe-to-deploy"
 delta = "2.4.2 -> 2.5.0"
 notes = "Solely a version bump"
 
+[[audits.alloy-rpc-client]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.5.0 -> 2.9.0"
+
 [[audits.alloy-rpc-types-any]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -628,6 +662,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "2.7.0 -> 2.8.0"
 notes = "Solely a version bump"
+
+[[audits.alloy-rpc-types-debug]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.8.0 -> 2.9.0"
 
 [[audits.alloy-rpc-types-eth]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -758,6 +797,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "2.4.2 -> 2.5.0"
 
+[[audits.alloy-serde]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.5.0 -> 2.9.0"
+
 [[audits.alloy-signer]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -806,6 +850,12 @@ delta = "2.5.0 -> 2.7.0"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "2.7.0 -> 2.8.0"
+notes = "Solely a version bump"
+
+[[audits.alloy-signer]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.8.0 -> 2.9.0"
 notes = "Solely a version bump"
 
 [[audits.alloy-signer-local]]
@@ -866,10 +916,24 @@ criteria = "safe-to-deploy"
 delta = "1.5.7 -> 1.6.0"
 notes = "Solely a version bump"
 
+[[audits.alloy-sol-macro]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.6.0 -> 1.8.1"
+
 [[audits.alloy-sol-macro-expander]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.5.7 -> 1.6.0"
+
+[[audits.alloy-sol-macro-expander]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.6.0 -> 1.8.1"
+notes = """
+It is difficult to confirm the exact correctness of these changes. Nothing
+appears malicious or a concern.
+"""
 
 [[audits.alloy-sol-macro-input]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -893,6 +957,11 @@ criteria = "safe-to-deploy"
 delta = "1.7.0 -> 1.7.3"
 notes = "Solely a version bump"
 
+[[audits.alloy-sol-macro-input]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.7.3 -> 1.8.1"
+
 [[audits.alloy-sol-type-parser]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -904,6 +973,17 @@ criteria = "safe-to-deploy"
 delta = "1.6.0 -> 1.7.3"
 notes = "Solely a version bump"
 
+[[audits.alloy-sol-type-parser]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.7.3 -> 1.8.1"
+notes = """
+I'm not entirely clear on the methodology of the depth validation, where this
+seems to iteratively build a rather-long `(((...) y) y) y)` sequence at one
+point. It doesn't actually seem to be a risk een if incorrect however, and we
+primarily use this at time of compile.
+"""
+
 [[audits.alloy-sol-types]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -911,6 +991,15 @@ delta = "1.5.7 -> 1.6.0"
 notes = """
 This has a notable amount of `unsafe`. None of it seems actually unsafe, though
 it's hard to comment definitively without a full review of the crate.
+"""
+
+[[audits.alloy-sol-types]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.6.0 -> 1.8.1"
+notes = """
+Safety appears contigent on
+https://github.com/alloy-rs/core/issues/1317.
 """
 
 [[audits.alloy-transport]]
@@ -954,6 +1043,11 @@ notes = "Solely a version bump"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "2.4.2 -> 2.5.0"
+
+[[audits.alloy-transport]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.5.0 -> 2.9.0"
 
 [[audits.alloy-tx-macros]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -999,6 +1093,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "2.7.0 -> 2.8.0"
 notes = "Solely a version bump"
+
+[[audits.alloy-tx-macros]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "2.8.0 -> 2.9.0"
 
 [[audits.android_system_properties]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -2003,6 +2102,11 @@ delta = "0.18.4 -> 0.18.5"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.1.4 -> 0.2.0"
+
+[[audits.macro-string]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.2.0 -> 0.3.0"
 
 [[audits.memfd]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
@@ -3138,6 +3242,11 @@ criteria = "safe-to-deploy"
 delta = "1.6.1 -> 1.7.3"
 notes = "Solely a version bump"
 
+[[audits.syn-solidity]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "1.7.3 -> 1.8.1"
+
 [[audits.sync_wrapper]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -3288,6 +3397,11 @@ who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "0.25.15+spec-1.1.0 -> 0.25.17+spec-1.1.0"
 
+[[audits.toml_edit]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.25.21+spec-1.1.0 -> 0.25.22+spec-1.1.0"
+
 [[audits.toml_parser]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
@@ -3302,6 +3416,16 @@ delta = "1.1.3+spec-1.1.0 -> 1.1.5+spec-1.1.0"
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
 delta = "1.1.5+spec-1.1.0 -> 1.1.7+spec-1.1.0"
+
+[[audits.tracing]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.1.44 -> 0.1.45"
+
+[[audits.tracing-subscriber]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.3.23 -> 0.3.24"
 
 [[audits.trie-root]]
 who = "Luke Parker <lukeparker5132@gmail.com>"

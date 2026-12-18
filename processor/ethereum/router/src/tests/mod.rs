@@ -168,10 +168,11 @@ impl Test {
     assert!(Router::new(provider.clone(), &public_key).await.unwrap().is_none());
 
     // Deploy the Deployer
-    let receipt = ethereum_test_primitives::publish_tx(&provider, Deployer::deployment_tx()).await;
+    let receipt =
+      ethereum_test_primitives::publish_tx(&provider, Deployer::deployment_transaction()).await;
     assert!(receipt.status());
 
-    let mut tx = Router::deployment_tx(&public_key);
+    let mut tx = Router::deployment_transaction(&public_key);
     tx.gas_limit = 1_100_000;
     tx.gas_price = 100_000_000_000;
     let tx = ethereum_primitives::deterministically_sign(tx);

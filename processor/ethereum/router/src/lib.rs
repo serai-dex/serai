@@ -14,7 +14,9 @@ use borsh::{BorshSerialize, BorshDeserialize};
 use group::ff::PrimeField as _;
 
 use alloy_core::primitives::{hex, Address, U256, TxKind};
-use alloy_sol_types::{SolValue as _, SolConstructor as _, SolCall as _, SolEvent};
+use alloy_sol_types::{
+  SolValue as _, SolConstructor as _, SolCall as _, SolEvent, abi::AbiDecoderConfig,
+};
 
 use alloy_consensus::TxLegacy;
 
@@ -67,6 +69,35 @@ mod gas;
 
 #[cfg(test)]
 mod tests;
+
+/*
+  We use a strict configuration when decoding logs and return values of fixed size, as yielded by a
+  contract.
+*/
+const ABI_DECODE_STATIC_CONFIG: AbiDecoderConfig =
+  AbiDecoderConfig::new().memory_limit(128).recursion_limit(1).strict(true);
+
+/*
+  This attempts to bound the amount of memory to be more than any valid transaction would consume,
+  without the ability to allocate a large amount of memory without actually providing the
+  corresponding bytes (e.g. declaring a 1 PB byte sequence but then terminating the input stream).
+
+  If we assume one byte in an event costs at least one gas (as it currently does), then the
+  per-transaction gas limit is greater than the per-event data limit. We apply a further scaling
+  by `2` for any overruns internal to the ABI decoder.
+
+  This is solely here in case of an invalid RPC as the smart contract which emits this log is
+  trusted.
+*/
+const ABI_DECODE_DYNAMIC_LOG_CONFIG: AbiDecoderConfig = AbiDecoderConfig::new()
+  .memory_limit({
+    let pow = 24u32;
+    assert!(2u64.pow(pow) == alloy_eips::eip7825::MAX_TX_GAS_LIMIT_OSAKA);
+    // 32 MiB
+    2 * 2usize.pow(pow)
+  })
+  .recursion_limit(2)
+  .strict(true);
 
 impl From<&Signature> for abi::Signature {
   fn from(signature: &Signature) -> Self {
@@ -253,7 +284,7 @@ impl Router {
   ///
   /// This transaction assumes the `Deployer` has already been deployed. The gas limit and gas
   /// price are not set and are left to the caller.
-  pub fn deployment_tx(initial_serai_key: &PublicKey) -> TxLegacy {
+  pub fn deployment_transaction(initial_serai_key: &PublicKey) -> TxLegacy {
     Deployer::deploy_tx(Self::init_code(initial_serai_key))
   }
 
@@ -534,15 +565,13 @@ impl Router {
       })?;
       let transaction_hash = *transaction_hash;
 
-      let log = log
-        .log_decode::<InInstructionEvent>()
-        .map_err(|e| {
-          TransportErrorKind::Custom(
-            format!("filtered to InInstructionEvent yet couldn't decode log: {e:?}").into(),
-          )
-        })?
-        .inner
-        .data;
+      let log =
+        InInstructionEvent::decode_log_with_config(&log.inner, ABI_DECODE_DYNAMIC_LOG_CONFIG)
+          .map_err(|e| {
+            TransportErrorKind::Custom(
+              format!("filtered to InInstructionEvent yet couldn't decode log: {e:?}").into(),
+            )
+          })?;
 
       let coin = Coin::from(log.coin);
 
@@ -589,7 +618,11 @@ impl Router {
             if log.topics().first() != Some(&Transfer::SIGNATURE_HASH) {
               continue;
             }
-            let Ok(transfer) = Transfer::decode_log(&log.inner.clone()) else { continue };
+            let Ok(transfer) =
+              Transfer::decode_log_with_config(&log.inner.clone(), ABI_DECODE_STATIC_CONFIG)
+            else {
+              continue;
+            };
             // Check if this aligns with the InInstruction
             if (transfer.from == in_instruction.from) &&
               (transfer.to == self.address) &&
@@ -619,16 +652,17 @@ impl Router {
     &self,
     blocks: RangeInclusive<u64>,
   ) -> Result<Vec<Executed>, RpcError<TransportErrorKind>> {
-    fn decode<E: SolEvent>(log: &Log) -> Result<E, RpcError<TransportErrorKind>> {
+    fn decode<E: SolEvent>(
+      log: Log,
+      config: AbiDecoderConfig,
+    ) -> Result<E, RpcError<TransportErrorKind>> {
       Ok(
-        log
-          .log_decode::<E>()
+        E::decode_log_with_config(&log.into_inner(), config)
           .map_err(|e| {
             TransportErrorKind::Custom(
               format!("filtered to event yet couldn't decode log: {e:?}").into(),
             )
           })?
-          .inner
           .data,
       )
     }
@@ -648,7 +682,7 @@ impl Router {
 
       match log.topics().first() {
         Some(&NextSeraiKeySetEvent::SIGNATURE_HASH) => {
-          let event = decode::<NextSeraiKeySetEvent>(&log)?;
+          let event = decode::<NextSeraiKeySetEvent>(log, ABI_DECODE_STATIC_CONFIG)?;
           res.push(Executed::NextSeraiKeySet {
             nonce: event.nonce.try_into().map_err(|e| {
               TransportErrorKind::Custom(format!("failed to convert nonce to u64: {e:?}").into())
@@ -657,7 +691,7 @@ impl Router {
           });
         }
         Some(&SeraiKeyUpdatedEvent::SIGNATURE_HASH) => {
-          let event = decode::<SeraiKeyUpdatedEvent>(&log)?;
+          let event = decode::<SeraiKeyUpdatedEvent>(log, ABI_DECODE_STATIC_CONFIG)?;
           res.push(Executed::SeraiKeyUpdated {
             nonce: event.nonce.try_into().map_err(|e| {
               TransportErrorKind::Custom(format!("failed to convert nonce to u64: {e:?}").into())
@@ -666,7 +700,7 @@ impl Router {
           });
         }
         Some(&BatchEvent::SIGNATURE_HASH) => {
-          let event = decode::<BatchEvent>(&log)?;
+          let event = decode::<BatchEvent>(log, ABI_DECODE_DYNAMIC_LOG_CONFIG)?;
           res.push(Executed::Batch {
             nonce: event.nonce.try_into().map_err(|e| {
               TransportErrorKind::Custom(format!("failed to convert nonce to u64: {e:?}").into())
@@ -693,7 +727,7 @@ impl Router {
           });
         }
         Some(&EscapeHatchEvent::SIGNATURE_HASH) => {
-          let event = decode::<EscapeHatchEvent>(&log)?;
+          let event = decode::<EscapeHatchEvent>(log, ABI_DECODE_STATIC_CONFIG)?;
           res.push(Executed::EscapeHatch {
             nonce: event.nonce.try_into().map_err(|e| {
               TransportErrorKind::Custom(format!("failed to convert nonce to u64: {e:?}").into())
@@ -737,15 +771,12 @@ impl Router {
         ))?;
       }
 
-      let log = log
-        .log_decode::<EscapedEvent>()
+      let log = EscapedEvent::decode_log_with_config(&log.into_inner(), ABI_DECODE_STATIC_CONFIG)
         .map_err(|e| {
-          TransportErrorKind::Custom(
-            format!("filtered to event yet couldn't decode log: {e:?}").into(),
-          )
-        })?
-        .inner
-        .data;
+        TransportErrorKind::Custom(
+          format!("filtered to event yet couldn't decode log: {e:?}").into(),
+        )
+      })?;
       res.push(Escape { coin: Coin::from(log.coin), amount: log.amount });
     }
 
@@ -761,8 +792,9 @@ impl Router {
       TransactionRequest::default().to(self.address).input(TransactionInput::new(call.into()));
     let bytes = self.provider.call(call).block(block).await?;
     // This is fine as both key calls share a return type
-    let res = abi::nextSeraiKeyCall::abi_decode_returns(&bytes)
-      .map_err(|e| TransportErrorKind::Custom(format!("failed to decode key: {e:?}").into()))?;
+    let res =
+      abi::nextSeraiKeyCall::abi_decode_returns_with_config(&bytes, ABI_DECODE_STATIC_CONFIG)
+        .map_err(|e| TransportErrorKind::Custom(format!("failed to decode key: {e:?}").into()))?;
     let eth_repr = <[u8; 32]>::from(res);
     Ok(if eth_repr == [0; 32] {
       None
@@ -797,7 +829,7 @@ impl Router {
       .to(self.address)
       .input(TransactionInput::new(abi::nextNonceCall::new(()).abi_encode().into()));
     let bytes = self.provider.call(call).block(block).await?;
-    let res = abi::nextNonceCall::abi_decode_returns(&bytes)
+    let res = abi::nextNonceCall::abi_decode_returns_with_config(&bytes, ABI_DECODE_STATIC_CONFIG)
       .map_err(|e| TransportErrorKind::Custom(format!("failed to decode nonce: {e:?}").into()))?;
     Ok(
       u64::try_from(res).map_err(|_| {
@@ -815,9 +847,10 @@ impl Router {
       .to(self.address)
       .input(TransactionInput::new(abi::escapedToCall::new(()).abi_encode().into()));
     let bytes = self.provider.call(call).block(block).await?;
-    let res = abi::escapedToCall::abi_decode_returns(&bytes).map_err(|e| {
-      TransportErrorKind::Custom(format!("failed to decode the address escaped to: {e:?}").into())
-    })?;
+    let res = abi::escapedToCall::abi_decode_returns_with_config(&bytes, ABI_DECODE_STATIC_CONFIG)
+      .map_err(|e| {
+        TransportErrorKind::Custom(format!("failed to decode the address escaped to: {e:?}").into())
+      })?;
     Ok(if res == Address::ZERO { None } else { Some(res) })
   }
 }

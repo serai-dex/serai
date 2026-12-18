@@ -134,7 +134,7 @@ jobs:
         uses: ./.github/actions/cargo-install
         with:
           crate: cargo-deny
-          version: 0.22.2
+          version: 0.22.3
 
       - name: Run cargo deny
         run: cargo deny -L error --all-features check --hide-inclusion-graph
@@ -168,7 +168,7 @@ jobs:
         with:
           crate: forge
           git: https://github.com/foundry-rs/foundry
-          revision: 7c15a1dd0ca75f2b4d6d7961ac55aacbe5cf6378 # 1.10.1
+          revision: a85487150c92bfc121bd8e574288c60373253c0c # 1.11.0
           no-cache: true
 
       - name: Run forge fmt
