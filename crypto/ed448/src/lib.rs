@@ -12,6 +12,9 @@ mod shake;
 use shake::Shake256Fixed;
 mod ed448;
 pub use ed448::Point as Ed448;
-pub mod x448;
 mod decaf448;
 pub use decaf448::Point as Decaf448;
+
+mod elligator2;
+mod montgomery;
+pub mod x448;

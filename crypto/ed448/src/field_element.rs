@@ -23,6 +23,21 @@ pub(crate) const fn const_fe_from_hex(hex: &'static str) -> FieldElement {
 }
 
 impl FieldElement {
+  pub(crate) const NEG_ONE: Self = const_fe_from_hex(concat!(
+    "feffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "feffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  ));
+
+  pub(crate) const A: Self = const_fe_from_hex(concat!(
+    "a6620200000000000000000000000000000000000000000000000000",
+    "00000000000000000000000000000000000000000000000000000000",
+  ));
+
+  pub(crate) const NEG_A: Self = const_fe_from_hex(concat!(
+    "599dfdffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "feffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  ));
+
   pub(crate) const D: Self = const_fe_from_hex(concat!(
     "5667ffffffffffffffffffffffffffffffffffffffffffffffffffff",
     "feffffffffffffffffffffffffffffffffffffffffffffffffffffff",
@@ -63,6 +78,9 @@ impl FieldElement {
 fn constants() {
   use prime_field::ff::Field as _;
 
+  assert_eq!(FieldElement::NEG_ONE, -FieldElement::ONE);
+  assert_eq!(FieldElement::A, FieldElement::from(156_326u64));
+  assert_eq!(FieldElement::NEG_A, -FieldElement::A);
   assert_eq!(FieldElement::D, -FieldElement::from(39_081u64));
   assert_eq!(FieldElement::FOUR_D, FieldElement::D.double().double());
   assert_eq!(FieldElement::ONE_MINUS_D, FieldElement::ONE - FieldElement::D);
