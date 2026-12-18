@@ -22,7 +22,7 @@ prime_field::odd_prime_field!(
 
 impl FromUniformBytes<64> for Scalar {
   fn from_uniform_bytes(bytes: &[u8; 64]) -> Self {
-    Self::from_uniform_slice(bytes.as_slice())
+    Scalar_from_uniform_slice(bytes.as_slice())
   }
 }
 

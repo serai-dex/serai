@@ -281,6 +281,6 @@ prime_field::odd_prime_field_with_specific_repr!(
 
 impl FromUniformBytes<64> for FieldElement {
   fn from_uniform_bytes(bytes: &[u8; 64]) -> Self {
-    Self::from_uniform_slice(bytes.as_slice())
+    FieldElement_from_uniform_slice(bytes.as_slice())
   }
 }

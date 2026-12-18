@@ -29,7 +29,7 @@ prime_field::odd_prime_field!(
 
 impl ciphersuite::group::ff::FromUniformBytes<112> for Scalar {
   fn from_uniform_bytes(bytes: &[u8; 112]) -> Self {
-    Scalar::from_uniform_slice(bytes)
+    Scalar_from_uniform_slice(bytes)
   }
 }
 

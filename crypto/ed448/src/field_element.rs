@@ -19,7 +19,7 @@ pub(crate) const fn const_fe_from_hex(hex: &'static str) -> FieldElement {
     dest[i] = bytes.as_slice()[i];
     i += 1;
   }
-  FieldElement::const_from_repr(&dest).unwrap()
+  FieldElement_const_from_repr(&dest).unwrap()
 }
 
 impl FieldElement {

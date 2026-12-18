@@ -297,83 +297,81 @@ macro_rules! odd_prime_field_with_specific_repr {
           }
         }
 
-        impl $name {
-          /// Create a [`$name`] from bytes within a `const` context.
-          ///
-          /// This function executes in variable time. `<$name as PrimeField>::from_repr` SHOULD
-          /// be used instead.
-          pub const fn const_from_repr(value: &[u8; MODULUS_BYTES]) -> Option<Self> {
-            let mut bytes = [0; UnderlyingUint::BYTES];
-            let value = if $big_endian {
-              let start = UnderlyingUint::BYTES - MODULUS_BYTES;
-              let mut i = 0;
-              while i < MODULUS_BYTES {
-                bytes[start + i] = value[i];
-                i += 1;
-              }
-              UnderlyingUint::from_be_slice(&bytes)
-            } else {
-              let mut i = 0;
-              while i < MODULUS_BYTES {
-                bytes[i] = value[i];
-                i += 1;
-              }
-              UnderlyingUint::from_le_slice(&bytes)
+        /// Create a [`$name`] from bytes within a `const` context.
+        ///
+        /// This function executes in variable time. `<$name as PrimeField>::from_repr` SHOULD
+        /// be used instead.
+        pub const fn [<$name _const_from_repr>](value: &[u8; MODULUS_BYTES]) -> Option<$name> {
+          let mut bytes = [0; UnderlyingUint::BYTES];
+          let value = if $big_endian {
+            let start = UnderlyingUint::BYTES - MODULUS_BYTES;
+            let mut i = 0;
+            while i < MODULUS_BYTES {
+              bytes[start + i] = value[i];
+              i += 1;
+            }
+            UnderlyingUint::from_be_slice(&bytes)
+          } else {
+            let mut i = 0;
+            while i < MODULUS_BYTES {
+              bytes[i] = value[i];
+              i += 1;
+            }
+            UnderlyingUint::from_le_slice(&bytes)
+          };
+          let reduced = Underlying::new(&value);
+          if const_equals(reduced.retrieve(), value) {
+            Some($name(reduced))
+          } else {
+            None
+          }
+        }
+
+        /// Create a [`$name`] from a slice of uniform bytes.
+        ///
+        /// This is intended to fulfill implementations of [`prime_field::ff::FromUniformBytes`].
+        /// It interprets the byte slice as the little-endian encoding of an unreduced field
+        /// element.
+        #[expect(clippy::same_name_method)]
+        pub fn [<$name _from_uniform_slice>](mut bytes: &[u8]) -> $name {
+          let mut result = $name::ZERO;
+          let mut scalar = None;
+          while {
+            // Read the next chunk of `bytes` into `this`
+            let mut this = [0u8; UnderlyingUint::BYTES];
+            {
+              let len = bytes.len().min(this.len());
+              this[.. len].copy_from_slice(&bytes[.. len]);
+              // Advance `bytes`
+              bytes = &bytes[len ..];
+            }
+
+            // Convert `this` into a member of the field
+            let this = $name(Underlying::new(&Uint::from_le_slice(&this)));
+
+            // Sum it, as scaled into position
+            result += match scalar {
+              Some(scalar) => scalar * this,
+              None => this,
             };
-            let reduced = Underlying::new(&value);
-            if const_equals(reduced.retrieve(), value) {
-              Some(Self(reduced))
-            } else {
-              None
+
+            !bytes.is_empty()
+          } {
+            // Advance the scalar by how many bits we consume per iteration
+            const TWO_POW_BITS: $name = $name({
+              let two = Underlying::new(&UnderlyingUint::from_u8(2u8));
+              two.pow(&UnderlyingUint::from_u32(UnderlyingUint::BITS))
+            });
+            match scalar.as_mut() {
+              Some(scalar) => {
+                *scalar *= TWO_POW_BITS;
+              }
+              None => {
+                scalar = Some(TWO_POW_BITS);
+              },
             }
           }
-
-          /// Create a [`$name`] from a slice of uniform bytes.
-          ///
-          /// This is intended to fulfill implementations of [`prime_field::ff::FromUniformBytes`].
-          /// It interprets the byte slice as the little-endian encoding of an unreduced field
-          /// element.
-          #[expect(clippy::same_name_method)]
-          pub fn from_uniform_slice(mut bytes: &[u8]) -> $name {
-            let mut result = $name::ZERO;
-            let mut scalar = None;
-            while {
-              // Read the next chunk of `bytes` into `this`
-              let mut this = [0u8; UnderlyingUint::BYTES];
-              {
-                let len = bytes.len().min(this.len());
-                this[.. len].copy_from_slice(&bytes[.. len]);
-                // Advance `bytes`
-                bytes = &bytes[len ..];
-              }
-
-              // Convert `this` into a member of the field
-              let this = $name(Underlying::new(&Uint::from_le_slice(&this)));
-
-              // Sum it, as scaled into position
-              result += match scalar {
-                Some(scalar) => scalar * this,
-                None => this,
-              };
-
-              !bytes.is_empty()
-            } {
-              // Advance the scalar by how many bits we consume per iteration
-              const TWO_POW_BITS: $name = $name({
-                let two = Underlying::new(&UnderlyingUint::from_u8(2u8));
-                two.pow(&UnderlyingUint::from_u32(UnderlyingUint::BITS))
-              });
-              match scalar.as_mut() {
-                Some(scalar) => {
-                  *scalar *= TWO_POW_BITS;
-                }
-                None => {
-                  scalar = Some(TWO_POW_BITS);
-                },
-              }
-            }
-            result
-          }
+          result
         }
 
         impl Field for $name {
@@ -401,7 +399,7 @@ macro_rules! odd_prime_field_with_specific_repr {
 
             let mut bytes = [0; WITH_PROPORTIONAL_SECURITY_BYTES];
             rng.fill_bytes(&mut bytes);
-            Self::from_uniform_slice(&bytes)
+            [<$name _from_uniform_slice>](&bytes)
           }
 
           fn square(&self) -> Self {
@@ -568,7 +566,9 @@ macro_rules! odd_prime_field_with_specific_repr {
         }
       }
 
-      pub use [<$name __prime_field_private>]::$name;
+      pub use [<$name __prime_field_private>]::{
+        $name, [<$name _const_from_repr>], [<$name _from_uniform_slice>]
+      };
     }
   };
 }
