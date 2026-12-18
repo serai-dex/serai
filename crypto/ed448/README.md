@@ -1,6 +1,6 @@
 # Minimal Ed448
 
-A minimal implementation of Ed448 and Decaf448, making use of the
+A minimal implementation of x448, Ed448, and Decaf448, making use of the
 [`group`](https://docs.rs/group) and
 [`ciphersuite`](https://docs.rs/ciphersuite) APIs.
 

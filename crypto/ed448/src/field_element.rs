@@ -63,7 +63,7 @@ impl FieldElement {
 fn constants() {
   use prime_field::ff::Field as _;
 
-  assert_eq!(FieldElement::D, -FieldElement::from(39081u64));
+  assert_eq!(FieldElement::D, -FieldElement::from(39_081u64));
   assert_eq!(FieldElement::FOUR_D, FieldElement::D.double().double());
   assert_eq!(FieldElement::ONE_MINUS_D, FieldElement::ONE - FieldElement::D);
   assert_eq!(FieldElement::SQRT_MINUS_D, (-FieldElement::D).sqrt().unwrap());

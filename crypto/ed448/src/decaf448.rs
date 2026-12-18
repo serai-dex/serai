@@ -47,6 +47,9 @@ const G_T: FieldElement = crate::const_fe_from_hex(concat!(
 ));
 
 /// A point on the Decaf448 elliptic curve.
+///
+/// This implements Decaf448 as specified by
+/// [RFC 9496](https://www.rfc-editor.org/rfc/rfc9496.html).
 #[derive(Clone, Copy, Debug, Zeroize)]
 pub struct Point(UPoint);
 
