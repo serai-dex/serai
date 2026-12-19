@@ -19,7 +19,7 @@ pub mod private;
 ///
 /// `multiplicative_generator_as_be_hex` MAY have a "0x" prefix. It MAY be short and of a length
 /// less than `modulus_as_be_hex`. It MUST meet the requirements as stated in the documentation for
-/// [`prime_field::ff::PrimeField::MULTIPLICATIVE_GENERATOR`].
+/// [`ff::PrimeField::MULTIPLICATIVE_GENERATOR`].
 ///
 /// `big_endian` controls if the encoded representation will be big-endian or not.
 ///

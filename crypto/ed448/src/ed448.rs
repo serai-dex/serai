@@ -205,7 +205,7 @@ impl Group for Point {
 
 /// Recover one of the two candidates for the corresponding `x` coordinate.
 ///
-/// https://www.rfc-editor.org/rfc/rfc8032.html#section-5.2.3
+/// This is specified by <https://www.rfc-editor.org/rfc/rfc8032.html#section-5.2.3>.
 fn recover_x(y: FieldElement) -> CtOption<FieldElement> {
   let y2 = y.square();
   let u = y2 - FieldElement::ONE;
