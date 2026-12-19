@@ -23,6 +23,11 @@ runs:
         # Reinstall python3 as a general dependency of a functional operating system
         sudo apt install -y python3 --fix-missing
 
+        # If running on an AWS kernel, reinstall `cloud-guest-utils`, as expected for its `initramfs`
+        if dpkg --status linux-aws; then
+          sudo apt install -y cloud-guest-utils --fix-missing
+        fi
+
     - name: Remove unused packages
       if: runner.os == 'macOS'
       shell: bash
