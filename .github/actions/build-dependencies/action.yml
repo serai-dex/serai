@@ -79,6 +79,7 @@ runs:
           # Use `-gnu` to avoid the installation and licensing headaches of `-msvc`
           rustup set default-host x86_64-pc-windows-gnu
           choco install protoc llvm
+          echo 'CC=clang' >> "$GITHUB_ENV"
           # This is used by the `cargo-install` action
           choco install jq
         elif [ "$RUNNER_OS" == "macOS" ]; then
