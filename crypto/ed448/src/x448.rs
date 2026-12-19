@@ -378,23 +378,27 @@ fn vector1() {
 
 #[test]
 fn vector2() {
-  let vector = hex::decode(concat!(
+  extern crate alloc;
+  extern crate std;
+
+  let start = concat!(
     "05000000000000000000000000000000000000000000000000000000",
     "00000000000000000000000000000000000000000000000000000000"
-  ))
-  .unwrap();
+  );
 
-  let mut private_key = <Scalar as PrimeField>::Repr::default();
-  private_key.as_mut().copy_from_slice(&vector);
-  let private_key = PrivateKey::from_bytes(private_key);
-
-  let mut public_key = <FieldElement as PrimeField>::Repr::default();
-  public_key.as_mut().copy_from_slice(&vector);
-  let public_key = PublicKey::from_bytes(public_key);
-
-  for (rounds, vector) in [
+  /*
+    This is the second vector, but expanded from
+    `[(1, k_1), (1_000, k_{1_000}), (1_000_000, k_{1_000_000})]` to
+    `[(round, u_{round}, k_round), ...]`. This allows performing each segment in parallel, instead
+    of as a single sequential operation.
+  */
+  let expanded_vectors = [
     (
       1,
+      concat!(
+        "05000000000000000000000000000000000000000000000000000000",
+        "00000000000000000000000000000000000000000000000000000000"
+      ),
       concat!(
         "3f482c8a9f19b01e6c46ee9711d9dc14fd4bf67af30765c2ae2b846a",
         "4d23a8cd0db897086239492caf350b51f833868b9bc2b3bca9cf4113"
@@ -403,37 +407,146 @@ fn vector2() {
     (
       1_000,
       concat!(
+        "11f1326fb3e434b8f7f5abc6882697b39188cbc91a990c2c7a9ec41a",
+        "de3def4f2d1e3d4afa53f6ea7538768fbe0077080fe1b6a4242b2984"
+      ),
+      concat!(
         "aa3b4749d55b9daf1e5b00288826c467274ce3ebbdd5c17b975e09d4",
         "af6c67cf10d087202db88286e2b79fceea3ec353ef54faa26e219f38"
       ),
     ),
     (
+      125_000,
+      concat!(
+        "fec5d6bb277a5694f22489bbcf96215282ef18dda51e63a76fea39c5",
+        "a4acb65a56196afd80633606864a4423dae96e880393a0e8a2b400e9"
+      ),
+      concat!(
+        "1831dfd2ad13efecb913c582f4bd9dcbb8e7e613fd4e824c69e767f8",
+        "a68de0aedad87c9538ca3b00bdfe3fc2f6845373e2df844214a694e3"
+      ),
+    ),
+    (
+      250_000,
+      concat!(
+        "9d9da6a3f61ea0c5f71718d1ed740a50868161ce6291f64bbdb1e5ac",
+        "cdd93f27a0d43ad83b6f01f7c62c874c603c49240cb1f1e9b15fb9a8"
+      ),
+      concat!(
+        "33616e7506819313f263f339e5113a04e4932f006b866e0ff4e4d858",
+        "97434f69b918bfde694f4ce0e1a6c46b6cfae7cebaf00d7326857983"
+      ),
+    ),
+    (
+      375_000,
+      concat!(
+        "7a7125878b7aee40cd538af54c93c1431aa3f3394777d717e2887291",
+        "2dc43e395307f1d32050d2e12d14ce4f81a45a220cbef3668756dfa5"
+      ),
+      concat!(
+        "56b2c4b0b3e71e4ec010c01393272661f05ccc25682b62ebb1618203",
+        "2150ced58020a33fa8f12d3e9249ca64e06f4851dc724883c192ad87"
+      ),
+    ),
+    (
+      500_000,
+      concat!(
+        "d66687d53d623ff7a8b0ac538cddde740c1a68ea2cfbb7b56327d7b3",
+        "c7740902c4a9b8d1b7eef158230a613006406529030f7e75682a024b"
+      ),
+      concat!(
+        "6716809869a3939a2017cd86073a70ffcb79d9fc9ae7ddaaff05f1e3",
+        "3a2a568ccff5a8c1210044b6e5e855b0b6bf155c20d9217f5972908f"
+      ),
+    ),
+    (
+      625_000,
+      concat!(
+        "c40a56bdce702e10427e4e406bd3a555efaada449019be046181efd2",
+        "f3daf9ab973e6c30b510e4e75cab07cba190b9b11181f285fa66548a"
+      ),
+      concat!(
+        "e8292bf290cb393c40d64a2666ec5d3e6b6213ef56e651f29c3e8f20",
+        "1054689fdbf47137f080c8bf8e1a56a2fdd63b129dc088408d21c33d"
+      ),
+    ),
+    (
+      750_000,
+      concat!(
+        "6aa97027495866e9f99887788c7431920ac7ecb29929beef117ef6c4",
+        "61a24fbfd6ddada9653513fc814645804f0c947b7c2d52dd3afa454a"
+      ),
+      concat!(
+        "ee5b6516efbd3c15e1c794616680e5bd5530f73d2db9dff260e5ab82",
+        "f760fda4d7435c3c007a5ce29f3508979f909fde1598beab97d5ee4e"
+      ),
+    ),
+    (
+      875_000,
+      concat!(
+        "f0f0a8460accc0ff2b4595cb19fc019656ca5b728254fe3d86d2a9ad",
+        "7b42e7c4ee8941d8f0182955c48c360bcd755204a57bdd2fd221423b"
+      ),
+      concat!(
+        "575c8c9bb945ac874797d79ca8229e3a554212b493c4631de38c4ffc",
+        "8240240acf646ba9da4dd966e04f57e8ad7457efd502453a0815fbb9"
+      ),
+    ),
+    (
       1_000_000,
+      concat!(
+        "2587a975fd303f32e750307485abe285467ca36ab22c682e952e65ec",
+        "7582752f97eab484574021a8f2eb3bb7ff98cd12db7184f9e035b178"
+      ),
       concat!(
         "077f453681caca3693198420bbe515cae0002472519b3e67661a7e89",
         "cab94695c8f4bcd66e61b9b9c946da8d524de3d69bd9d9d66b997e37"
       ),
     ),
-  ] {
-    let mut private_key = private_key.clone();
-    let mut public_key = public_key;
-    let mut result = <FieldElement as PrimeField>::Repr::default();
-    for _ in 0 .. rounds {
-      result = public_key * &private_key;
+  ];
 
-      public_key = {
-        let mut public_key = <FieldElement as PrimeField>::Repr::default();
-        public_key.as_mut().copy_from_slice(private_key.to_bytes().as_ref());
-        PublicKey::from_bytes(public_key)
-      };
+  let mut threads = alloc::vec![];
+  for i in 0 .. expanded_vectors.len() {
+    threads.push(std::thread::spawn(move || {
+      let start = (0, start, start);
+      let start =
+        if let Some(prior) = i.checked_sub(1) { &expanded_vectors[prior] } else { &start };
+      let (start_round, start_public_key, start_private_key) = start;
+      let start_round = *start_round;
 
-      private_key = {
-        let mut private_key = <Scalar as PrimeField>::Repr::default();
-        private_key.as_mut().copy_from_slice(result.as_ref());
-        PrivateKey::from_bytes(private_key)
-      };
-    }
-    assert_eq!(hex::encode(result), vector);
+      let (end_round, end_public_key, end_private_key) = &expanded_vectors[i];
+      let end_round = *end_round;
+
+      let mut private_key = <Scalar as PrimeField>::Repr::default();
+      private_key.as_mut().copy_from_slice(&hex::decode(start_private_key).unwrap());
+      let mut private_key = PrivateKey::from_bytes(private_key);
+
+      let mut public_key = <FieldElement as PrimeField>::Repr::default();
+      public_key.as_mut().copy_from_slice(&hex::decode(start_public_key).unwrap());
+      let mut public_key = PublicKey::from_bytes(public_key);
+
+      assert!(end_round > start_round);
+      for _ in start_round .. end_round {
+        let result = public_key * &private_key;
+
+        public_key = {
+          let mut public_key = <FieldElement as PrimeField>::Repr::default();
+          public_key.as_mut().copy_from_slice(private_key.to_bytes().as_ref());
+          PublicKey::from_bytes(public_key)
+        };
+
+        private_key = {
+          let mut private_key = <Scalar as PrimeField>::Repr::default();
+          private_key.as_mut().copy_from_slice(result.as_ref());
+          PrivateKey::from_bytes(private_key)
+        };
+      }
+      assert_eq!(hex::encode(public_key.0), *end_public_key);
+      assert_eq!(hex::encode(private_key.0), *end_private_key);
+    }));
+  }
+  for thread in threads {
+    thread.join().unwrap();
   }
 }
 
