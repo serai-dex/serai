@@ -166,7 +166,7 @@ pin_project_lite::pin_project! {
 }
 
 impl<Tx: 'static + Send + Transaction> P2pRecv<Tx> for Libp2pRecv<Tx> {
-  type Response = libp2p::request_response::ResponseChannel<Response<Tx>>;
+  type Response = libp2p_request_response::ResponseChannel<Response<Tx>>;
 
   fn poll(
     self: Pin<&mut Self>,
