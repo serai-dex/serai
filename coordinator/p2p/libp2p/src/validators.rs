@@ -10,7 +10,7 @@ use serai_client_serai::{RpcError, Serai};
 
 use serai_task::{Task, ContinuallyRan};
 
-use libp2p::PeerId;
+use libp2p_identity::PeerId;
 
 use futures_util::stream::{StreamExt as _, FuturesUnordered};
 

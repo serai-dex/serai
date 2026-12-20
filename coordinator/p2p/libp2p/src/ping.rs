@@ -1,6 +1,6 @@
 use core::time::Duration;
 
-use libp2p::ping::{self, Config, Behaviour};
+use libp2p_ping::{self as ping, Config, Behaviour};
 pub use ping::Event;
 
 pub(crate) const INTERVAL: Duration = Duration::from_secs(30);

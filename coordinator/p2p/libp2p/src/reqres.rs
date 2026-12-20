@@ -5,8 +5,9 @@ use borsh::{BorshSerialize, BorshDeserialize};
 
 use futures_util::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 
-use libp2p::request_response::{
-  self, Codec as CodecTrait, Event as GenericEvent, Config, Behaviour, ProtocolSupport,
+use libp2p_request_response::{
+  self as request_response, Codec as CodecTrait, Event as GenericEvent, Config, Behaviour,
+  ProtocolSupport,
 };
 pub use request_response::Message;
 

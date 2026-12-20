@@ -36,15 +36,12 @@ use serai_cosign::SignedCosign;
 
 use tributary_framework::{ReadWriteAsBorsh, Transaction, Block};
 
-use libp2p::{
-  multihash::Multihash,
-  identity::{self, PeerId},
-  tcp::Config as TcpConfig,
-  yamux, allow_block_list,
-  connection_limits::{self, ConnectionLimits},
-  swarm::NetworkBehaviour,
-  SwarmBuilder,
-};
+use libp2p_identity::PeerId;
+use libp2p_core::{multihash::Multihash, Transport as _, muxing::StreamMuxerBox};
+use libp2p_tcp::{Config as TcpConfig, tokio::Transport as TcpTransport};
+use libp2p_allow_block_list as allow_block_list;
+use libp2p_connection_limits::{self as connection_limits, ConnectionLimits};
+use libp2p_swarm::{NetworkBehaviour, Swarm};
 
 use serai_coordinator_p2p::{SyncRequest, CommittedTributaryBlock, P2pSend, P2pRecv};
 
@@ -130,6 +127,7 @@ mod behavior {
   use super::*;
 
   #[derive(NetworkBehaviour)]
+  #[behaviour(prelude = "libp2p_swarm::derive_prelude")]
   pub(super) struct Behavior<Tx: 'static + Send + Transaction> {
     // Used to only allow Serai validators as peers
     pub(super) allow_list: allow_block_list::Behaviour<allow_block_list::AllowedPeers>,
@@ -212,32 +210,39 @@ impl<Tx: 'static + Send + Transaction> Libp2pSend<Tx> {
 
     let swarm = {
       let serai_key = identity_keypair(serai_key);
-      let new_only_validators = |noise_keypair: &identity::Keypair| -> Result<_, ()> {
-        Ok(OnlyValidators { serai_key: serai_key.clone(), noise_keypair: noise_keypair.clone() })
+      let peer_id = peer_id_from_public(Public(serai_key.public.to_bytes()));
+
+      let transport = TcpTransport::new(TcpConfig::default().nodelay(true))
+        .upgrade(libp2p_core::upgrade::Version::V1)
+        .authenticate(OnlyValidators { serai_key })
+        .multiplex(libp2p_yamux::Config::default())
+        .map(|(peer_id, muxer), _connected_point| (peer_id, StreamMuxerBox::new(muxer)))
+        .boxed();
+
+      let behavior = Behavior {
+        allow_list: allow_block_list::Behaviour::default(),
+        // Limit each per to a single connection
+        connection_limits: connection_limits::Behaviour::new(
+          ConnectionLimits::default().with_max_established_per_peer(Some(1)),
+        ),
+        ping: ping::new_behavior(),
+        reqres: reqres::new_behavior::<Tx>(),
+        gossip: gossip::new_behavior::<Tx>(),
       };
 
-      let mut swarm = SwarmBuilder::with_existing_identity(identity::Keypair::generate_ed25519())
-        .with_tokio()
-        .with_tcp(TcpConfig::default().nodelay(true), new_only_validators, yamux::Config::default)
-        .unwrap()
-        .with_behaviour(|_| Behavior {
-          allow_list: allow_block_list::Behaviour::default(),
-          // Limit each per to a single connection
-          connection_limits: connection_limits::Behaviour::new(
-            ConnectionLimits::default().with_max_established_per_peer(Some(1)),
-          ),
-          ping: ping::new_behavior(),
-          reqres: reqres::new_behavior::<Tx>(),
-          gossip: gossip::new_behavior::<Tx>(),
-        })
-        .unwrap()
-        .with_swarm_config(|config| {
-          config
-            .with_idle_connection_timeout(ping::INTERVAL + ping::TIMEOUT + Duration::from_secs(5))
-        })
-        .build();
-      swarm.listen_on(format!("/ip4/0.0.0.0/tcp/{PORT}").parse().unwrap()).unwrap();
-      swarm.listen_on(format!("/ip6/::/tcp/{PORT}").parse().unwrap()).unwrap();
+      let config = libp2p_swarm::Config::with_tokio_executor()
+        .with_idle_connection_timeout(ping::INTERVAL + ping::TIMEOUT + Duration::from_secs(5));
+
+      let mut swarm = Swarm::new(transport, behavior, peer_id, config);
+      let ipv4 = swarm.listen_on(format!("/ip4/0.0.0.0/tcp/{PORT}").parse().unwrap());
+      let ipv6 = swarm.listen_on(format!("/ip6/::/tcp/{PORT}").parse().unwrap());
+      if let Err(e) = &ipv4 {
+        log::warn!("couldn't listen on IPv4: {e:?}");
+      }
+      if let Err(e) = &ipv6 {
+        log::warn!("couldn't listen on IPv6: {e:?}");
+      }
+      assert!(ipv4.is_ok() || ipv6.is_ok(), "couldn't listen on {PORT} with IPv4 or IPv6");
       swarm
     };
 

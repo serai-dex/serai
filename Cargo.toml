@@ -78,6 +78,7 @@ members = [
   "coordinator/substrate",
   "coordinator/tributary",
   "coordinator/p2p",
+  "coordinator/p2p/encryption",
   "coordinator/p2p/libp2p",
   "coordinator",
 

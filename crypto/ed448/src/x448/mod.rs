@@ -71,12 +71,27 @@ impl PrivateKey {
       generator.as_mut()[0] = 5;
       generator
     });
-    PublicKey(generator * self)
+    PublicKey((generator * self).0)
+  }
+}
+
+/// A shared secret from the x448 non-interactive key exchange.
+pub struct SharedSecret(<FieldElement as PrimeField>::Repr);
+impl Drop for SharedSecret {
+  fn drop(&mut self) {
+    let Self(repr) = self;
+    repr.as_mut().zeroize();
+  }
+}
+impl ZeroizeOnDrop for SharedSecret {}
+impl AsRef<[u8]> for SharedSecret {
+  fn as_ref(&self) -> &[u8] {
+    self.0.as_ref()
   }
 }
 
 impl<'a> core::ops::Mul<&'a PrivateKey> for PublicKey {
-  type Output = <FieldElement as PrimeField>::Repr;
+  type Output = SharedSecret;
   #[allow(non_snake_case)]
   fn mul(self, private_key: &'a PrivateKey) -> Self::Output {
     let u = FieldElement_from_uniform_slice(self.0.as_ref());
@@ -162,7 +177,7 @@ impl<'a> core::ops::Mul<&'a PrivateKey> for PublicKey {
 
     // Per Fermat's little Theorem, `z_2.pow(p - 2)` is the multiplicative inverse of `z_2 mod p`
     let z_pow_neg_2 = z_2.invert().unwrap_or(FieldElement::ZERO);
-    (x_2 * z_pow_neg_2).to_repr()
+    SharedSecret((x_2 * z_pow_neg_2).to_repr())
   }
 }
 

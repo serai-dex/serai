@@ -1357,6 +1357,7 @@ dependencies = [
  "cipher",
  "cpufeatures 0.3.2",
  "rand_core 0.10.1",
+ "zeroize",
 ]
 
 [[package]]
@@ -3317,6 +3318,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bddab54b28b8a2c2c8b5c976a5a325b3f166910cf5b0f64f0a415e9317072a89"
 dependencies = [
  "typenum",
+ "zeroize",
 ]
 
 [[package]]
@@ -4032,7 +4034,6 @@ checksum = "3106bb2e4116c9cfa6b87ece6632d9582606fe923aabde27a42a001f3061ff82"
 dependencies = [
  "futures",
  "libp2p-core",
- "libp2p-gossipsub",
  "libp2p-identify",
  "libp2p-identity 0.3.1",
  "libp2p-kad",
@@ -7368,7 +7369,17 @@ dependencies = [
  "borsh",
  "futures-util",
  "hex",
- "libp2p",
+ "hmac 0.13.0",
+ "libp2p-allow-block-list",
+ "libp2p-connection-limits",
+ "libp2p-core",
+ "libp2p-gossipsub",
+ "libp2p-identity 0.3.1",
+ "libp2p-ping",
+ "libp2p-request-response",
+ "libp2p-swarm",
+ "libp2p-tcp",
+ "libp2p-yamux",
  "log",
  "pin-project-lite",
  "rand_core 0.6.4",
@@ -7377,6 +7388,7 @@ dependencies = [
  "serai-coordinator-p2p",
  "serai-cosign",
  "serai-task",
+ "serai-transport-encryption",
  "sp-core",
  "tendermint-consensus",
  "tokio",
@@ -8300,6 +8312,22 @@ version = "0.1.0"
 dependencies = [
  "log",
  "tokio",
+]
+
+[[package]]
+name = "serai-transport-encryption"
+version = "0.1.0"
+dependencies = [
+ "blake2 0.11.0",
+ "chacha20",
+ "futures-util",
+ "hmac 0.13.0",
+ "hybrid-array",
+ "minimal-ed448",
+ "pin-project-lite",
+ "rand_core 0.6.4",
+ "subtle",
+ "zeroize",
 ]
 
 [[package]]

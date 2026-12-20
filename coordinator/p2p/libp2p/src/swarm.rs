@@ -18,11 +18,9 @@ use serai_cosign::SignedCosign;
 use tributary_framework::{ReadWriteAsBorsh, Transaction};
 
 use futures_util::Stream as _;
-use libp2p::{
-  identity::PeerId,
-  request_response::OutboundRequestId,
-  swarm::{dial_opts::DialOpts, SwarmEvent, Swarm},
-};
+use libp2p_identity::PeerId;
+use libp2p_request_response::OutboundRequestId;
+use libp2p_swarm::{dial_opts::DialOpts, SwarmEvent, Swarm};
 
 use serai_coordinator_p2p::{SyncRequest, P2pRecv};
 
@@ -93,7 +91,7 @@ impl<Tx: 'static + Send + Transaction> SwarmFunnel<Tx> {
         Publish,
       }
       for step in [GossipStep::Subscribe, GossipStep::Publish] {
-        use libp2p::gossipsub::{PublishError, SubscriptionError};
+        use libp2p_gossipsub::{PublishError, SubscriptionError};
 
         let result = match step {
           /*

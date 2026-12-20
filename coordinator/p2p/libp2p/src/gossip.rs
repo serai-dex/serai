@@ -6,11 +6,11 @@ use borsh::{BorshSerialize, BorshDeserialize};
 
 use tributary_framework::{ReadWriteAsBorsh, Transaction};
 
-use libp2p::gossipsub::{
+use libp2p_gossipsub::{
   IdentTopic, MessageId, MessageAuthenticity, ValidationMode, ConfigBuilder, IdentityTransform,
   AllowAllSubscriptionFilter, Behaviour,
 };
-pub use libp2p::gossipsub::Event;
+pub use libp2p_gossipsub::Event;
 
 use serai_cosign::SignedCosign;
 

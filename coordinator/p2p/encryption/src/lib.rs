@@ -1,0 +1,338 @@
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![doc = include_str!("../README.md")]
+#![deny(missing_docs)]
+#![no_std]
+
+use core::{
+  ops::Deref as _,
+  pin::Pin,
+  task::{Poll, Waker, Context},
+};
+extern crate std;
+use std::io;
+
+use hybrid_array::{
+  typenum::{Unsigned, Diff, U16, U1024},
+  AssocArraySize,
+};
+
+use rand_core::{RngCore, CryptoRng};
+
+use futures_util::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
+
+mod kem;
+use kem::{SharedSecret, Kem};
+
+mod encryption;
+use encryption::{EncryptionKey, Encryption};
+
+type PacketSize = U1024;
+const PACKET_SIZE_USIZE: usize = <PacketSize as Unsigned>::USIZE;
+type LenEncoding = <[u8; 2] as AssocArraySize>::Size;
+type MacLen = U16;
+type UsablePacketSize = Diff<Diff<PacketSize, MacLen>, LenEncoding>;
+
+pin_project_lite::pin_project! {
+  /// A transport with encryption layered on.
+  pub struct Encrypted<S> {
+    is_dialer: bool,
+    shared_secret: SharedSecret,
+    dialer: Encryption,
+    listener: Encryption,
+    #[pin]
+    transport: S,
+  }
+}
+
+impl<S: Unpin + AsyncRead + AsyncWrite> Encrypted<S> {
+  /// Layer encryption onto this transport.
+  pub async fn new(
+    rng: &mut (impl RngCore + CryptoRng),
+    is_dialer: bool,
+    mut transport: S,
+  ) -> io::Result<Self> {
+    let shared_secret = {
+      let (key_exchange, mut key_exchange_packet) = Kem::new(rng);
+      transport.write_all(&key_exchange_packet).await?;
+      transport.flush().await?;
+      transport.read_exact(&mut key_exchange_packet).await?;
+      key_exchange.shared_secret(&key_exchange_packet)
+    };
+
+    let (dialer, listener): (&EncryptionKey, &EncryptionKey) =
+      shared_secret.split_ref::<<EncryptionKey as AssocArraySize>::Size>();
+    let dialer = Encryption::new(
+      dialer,
+      if is_dialer { <PacketSize as Unsigned>::U16 } else { 0 },
+      if is_dialer { 0 } else { <UsablePacketSize as Unsigned>::U16 },
+    );
+    let listener = Encryption::new(
+      listener,
+      if is_dialer { 0 } else { <PacketSize as Unsigned>::U16 },
+      if is_dialer { <UsablePacketSize as Unsigned>::U16 } else { 0 },
+    );
+
+    Ok(Encrypted { is_dialer, shared_secret, dialer, listener, transport })
+  }
+
+  /// The shared secret which secures this connection.
+  pub fn shared_secret(&self) -> &[u8; 64] {
+    self.shared_secret.deref().into()
+  }
+}
+
+struct Progress {
+  scheduled_wake_up: bool,
+}
+
+impl<S: AsyncRead> Encrypted<S> {
+  /// Progress the encryption layer's reader.
+  ///
+  /// This will read from the underlying transport to the buffered packet, and if there's no
+  /// message in progress but a complete packet, decrypt it into a message.
+  ///
+  /// This schedules a wake-up if the underlying call to `poll_read` does, or if it would make
+  /// progress if immediately called again.
+  fn progress_reader(self: Pin<&mut Self>, cx: &mut Context<'_>) -> io::Result<Progress> {
+    let projection = self.project();
+    let encryption: &mut Encryption =
+      if *projection.is_dialer { projection.listener } else { projection.dialer };
+
+    // If we can read from the underlying transport, do so
+    let mut poll_read_scheduled_wake_up = false;
+    if encryption.packet_in_progress() {
+      let remaining = &mut encryption.packet[usize::from(encryption.packet_progress) ..];
+      let read_len = match projection.transport.poll_read(cx, remaining) {
+        Poll::Ready(Ok(read_len)) => read_len,
+        Poll::Pending => {
+          poll_read_scheduled_wake_up = true;
+          0
+        }
+        Poll::Ready(Err(e)) => Err(e)?,
+      };
+      if read_len > remaining.len() {
+        encryption.invalidate();
+        Err(io::Error::other("read more bytes than in buffer"))?;
+      }
+      encryption.packet_progress += u16::try_from(read_len).unwrap();
+    }
+
+    // If we can decrypt the packet, do so
+    if (!encryption.packet_in_progress()) &&
+      (usize::from(encryption.message_progress) == encryption.message.len())
+    {
+      encryption.decrypt_now()?;
+    }
+
+    let mut scheduled_wake_up = poll_read_scheduled_wake_up;
+    // If we can read more of the message, wake ourselves back up
+    if (!scheduled_wake_up) && (usize::from(encryption.message_progress) < encryption.message.len())
+    {
+      cx.waker().wake_by_ref();
+      scheduled_wake_up = true;
+    }
+
+    Ok(Progress { scheduled_wake_up })
+  }
+}
+
+impl<S: AsyncRead> AsyncRead for Encrypted<S> {
+  fn poll_read(
+    mut self: Pin<&mut Self>,
+    cx: &mut Context<'_>,
+    buf: &mut [u8],
+  ) -> Poll<io::Result<usize>> {
+    let projection = self.as_mut().project();
+    let encryption: &mut Encryption =
+      if *projection.is_dialer { projection.listener } else { projection.dialer };
+
+    // If we can yield from our message, do so
+    let bytes_yielded = if usize::from(encryption.message_progress) < encryption.message.len() {
+      let remaining = &encryption.message[usize::from(encryption.message_progress) ..];
+      let bytes_to_yield = buf.len().min(remaining.len());
+      buf[.. bytes_to_yield].copy_from_slice(&remaining[.. bytes_to_yield]);
+      encryption.message_progress += u16::try_from(bytes_to_yield).unwrap();
+      bytes_to_yield
+    } else {
+      0
+    };
+
+    if bytes_yielded == 0 {
+      if buf.is_empty() {
+        return Poll::Ready(Ok(0));
+      }
+
+      match self.progress_reader(cx) {
+        Err(e) => return Poll::Ready(Err(e)),
+        Ok(Progress { scheduled_wake_up: true }) => {}
+        Ok(Progress { scheduled_wake_up: false }) => {
+          cx.waker().wake_by_ref();
+        }
+      }
+      Poll::Pending
+    } else {
+      /*
+        Make progress with the underlying transport.
+
+        This function only schedules a wake-up if this function returns pending. To still make
+        progress on the underlying transport, despite how it may wish to schedule a wake-up, we
+        give it the NOP waker so any wake-ups it schedules are irrelevant.
+      */
+      Poll::Ready(
+        self
+          .progress_reader(&mut Context::from_waker(Waker::noop()))
+          .map(|Progress { scheduled_wake_up: _ }| bytes_yielded),
+      )
+    }
+  }
+}
+
+impl<S: AsyncWrite> Encrypted<S> {
+  /// Progress the encryption layer's writer.
+  ///
+  /// This will write a buffered packet to the underlying transport, and if there's no packet in
+  /// progress but a ready message, encrypt it into a packet.
+  ///
+  /// This schedules a wake-up if the underlying call to `poll_write` does, or if it would make
+  /// progress if immediately called again.
+  fn progress_writer(self: Pin<&mut Self>, cx: &mut Context<'_>) -> io::Result<Progress> {
+    let projection = self.project();
+    let encryption: &mut Encryption =
+      if *projection.is_dialer { projection.dialer } else { projection.listener };
+
+    // If we can write to the underlying transport, do so
+    let mut poll_write_scheduled_wake_up = false;
+    if encryption.packet_in_progress() {
+      let remaining = &mut encryption.packet[usize::from(encryption.packet_progress) ..];
+      let written_len = match projection.transport.poll_write(cx, remaining) {
+        Poll::Ready(Ok(written_len)) => written_len,
+        Poll::Pending => {
+          poll_write_scheduled_wake_up = true;
+          0
+        }
+        Poll::Ready(Err(e)) => Err(e)?,
+      };
+      if written_len > remaining.len() {
+        encryption.invalidate();
+        Err(io::Error::other("wrote more bytes than in buffer"))?;
+      }
+      encryption.packet_progress += u16::try_from(written_len).unwrap();
+    }
+
+    // If we can encrypt the message, do so
+    if (!encryption.packet_in_progress()) &&
+      (usize::from(encryption.message_progress) == encryption.message.len())
+    {
+      encryption.encrypt_now()?;
+    }
+
+    let mut scheduled_wake_up = poll_write_scheduled_wake_up;
+    // If we can write more of the message, wake ourselves back up
+    if (!poll_write_scheduled_wake_up) && encryption.packet_in_progress() {
+      cx.waker().wake_by_ref();
+      scheduled_wake_up = true;
+    }
+
+    Ok(Progress { scheduled_wake_up })
+  }
+}
+
+impl<S: AsyncWrite> AsyncWrite for Encrypted<S> {
+  fn poll_write(
+    mut self: Pin<&mut Self>,
+    cx: &mut Context<'_>,
+    buf: &[u8],
+  ) -> Poll<io::Result<usize>> {
+    let projection = self.as_mut().project();
+    let encryption: &mut Encryption =
+      if *projection.is_dialer { projection.dialer } else { projection.listener };
+
+    // If we can write the message, do so
+    let bytes_written = if usize::from(encryption.message_progress) < encryption.message.len() {
+      let remaining = &mut encryption.message[usize::from(encryption.message_progress) ..];
+      let bytes_to_write = buf.len().min(remaining.len());
+      remaining[.. bytes_to_write].copy_from_slice(&buf[.. bytes_to_write]);
+      encryption.message_progress += u16::try_from(bytes_to_write).unwrap();
+      bytes_to_write
+    } else {
+      0
+    };
+
+    if bytes_written == 0 {
+      if buf.is_empty() {
+        return Poll::Ready(Ok(0));
+      }
+
+      match self.progress_writer(cx) {
+        Err(e) => return Poll::Ready(Err(e)),
+        Ok(Progress { scheduled_wake_up: true }) => {}
+        Ok(Progress { scheduled_wake_up: false }) => {
+          cx.waker().wake_by_ref();
+        }
+      }
+      Poll::Pending
+    } else {
+      /*
+        Make progress with the underlying transport.
+
+        This function only schedules a wake-up if this function returns pending. To still make
+        progress on the underlying transport, despite how it may wish to schedule a wake-up, we
+        give it the NOP waker so any wake-ups it schedules are irrelevant.
+      */
+      Poll::Ready(
+        self
+          .progress_writer(&mut Context::from_waker(Waker::noop()))
+          .map(|Progress { scheduled_wake_up: _ }| bytes_written),
+      )
+    }
+  }
+
+  fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+    let projection = self.as_mut().project();
+    let encryption: &mut Encryption =
+      if *projection.is_dialer { projection.dialer } else { projection.listener };
+    let packet_in_progress = encryption.packet_in_progress();
+    let partial_message = encryption.message_progress != 0;
+
+    match (packet_in_progress, partial_message) {
+      // If we have a packet in progress, make progress on it
+      (true, _) => match self.progress_writer(cx) {
+        Err(e) => Poll::Ready(Err(e)),
+        Ok(Progress { scheduled_wake_up: true }) => Poll::Pending,
+        Ok(Progress { scheduled_wake_up: false }) => {
+          cx.waker().wake_by_ref();
+          Poll::Pending
+        }
+      },
+      // If we have no packet in progress, but a partial message, convert it to a packet now
+      (false, true) => {
+        match encryption.encrypt_now() {
+          Ok(()) => {}
+          Err(e) => return Poll::Ready(Err(e)),
+        }
+        cx.waker().wake_by_ref();
+        Poll::Pending
+      }
+      // If we have no packet in progress nor partial message,flush the underlying transport
+      (false, false) => projection.transport.poll_flush(cx),
+    }
+  }
+
+  fn poll_close(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+    let encryption: &Encryption = if self.is_dialer { &self.dialer } else { &self.listener };
+
+    // If we have a packet or message in progress, flush before close
+    if encryption.packet_in_progress() || (encryption.message_progress != 0) {
+      match self.poll_flush(cx) {
+        Poll::Ready(Ok(())) => {
+          cx.waker().wake_by_ref();
+          Poll::Pending
+        }
+        Poll::Ready(Err(e)) => Poll::Ready(Err(e)),
+        Poll::Pending => Poll::Pending,
+      }
+    } else {
+      self.project().transport.poll_close(cx)
+    }
+  }
+}

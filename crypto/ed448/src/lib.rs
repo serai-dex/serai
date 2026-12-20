@@ -3,6 +3,8 @@
 #![deny(missing_docs)]
 #![no_std]
 
+pub use ciphersuite;
+
 mod field_element;
 pub(crate) use field_element::*;
 

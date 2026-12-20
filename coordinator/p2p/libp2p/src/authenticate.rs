@@ -4,17 +4,20 @@ use std::io;
 use zeroize::Zeroizing;
 use rand_core::{RngCore as _, OsRng};
 
-use blake2::{Digest as _, Blake2b256};
+use blake2::{
+  digest::{Digest as _, FixedOutput as _},
+  Blake2b256,
+};
+use hmac::{KeyInit as _, Mac as _, SimpleHmac};
 use schnorrkel::{Keypair, PublicKey, Signature};
 
 use serai_client_serai::abi::primitives::crypto::Public;
 
 use futures_util::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
-use libp2p::{
-  core::upgrade::{UpgradeInfo, InboundConnectionUpgrade, OutboundConnectionUpgrade},
-  identity::{self, PeerId},
-  noise,
-};
+use libp2p_identity::PeerId;
+use libp2p_core::upgrade::{UpgradeInfo, InboundConnectionUpgrade, OutboundConnectionUpgrade};
+
+use serai_transport_encryption::Encrypted;
 
 use crate::peer_id_from_public;
 
@@ -23,7 +26,6 @@ const PROTOCOL: &str = "/serai/coordinator/validators";
 #[derive(Clone)]
 pub(crate) struct OnlyValidators {
   pub(crate) serai_key: Zeroizing<Keypair>,
-  pub(crate) noise_keypair: identity::Keypair,
 }
 
 impl OnlyValidators {
@@ -35,7 +37,7 @@ impl OnlyValidators {
   /// remote peer from choosing their challenge in response to our challenge, in case there was any
   /// benefit to doing so.
   async fn challenges<S: Unpin + AsyncRead + AsyncWrite>(
-    socket: &mut noise::Output<S>,
+    socket: &mut S,
   ) -> io::Result<([u8; 32], [u8; 32])> {
     let mut our_challenge = [0; 32];
     OsRng.fill_bytes(&mut our_challenge);
@@ -64,36 +66,36 @@ impl OnlyValidators {
     Ok((our_challenge, their_challenge))
   }
 
-  // We sign the two noise peer IDs and the ephemeral challenges.
+  // We sign the hash of the ephemeral challenges and the encryption's shared secret.
   //
-  // Signing the noise peer IDs ensures we're authenticating this noise connection. The only
-  // expectations placed on noise are for it to prevent a MITM from impersonating the other end or
-  // modifying any messages sent.
+  // Signing the encryption's shared secret ensures we're authenticating this encrypted and
+  // authenticated connection. The only expectations placed on the encryption is for it to prevent
+  // a MITM from impersonating the other end or modifying any messages sent.
   //
-  // Signing the ephemeral challenges prevents any replays. While that should be unnecessary, as
-  // noise MAY prevent replays across sessions (even when the same key is used), and noise IDs
-  // shouldn't be reused (so it should be fine to reuse an existing signature for these noise IDs),
-  // it doesn't hurt.
-  async fn authenticate<S: 'static + Unpin + AsyncRead + AsyncWrite>(
+  // The ephemeral challenges contribute entropy, preventing this from being a raw signature oracle
+  // for this validator's key (though the signature is still domain-separated).
+  async fn authenticate<S: Unpin + AsyncRead + AsyncWrite>(
     &self,
-    socket: &mut noise::Output<S>,
-    dialer_peer_id: PeerId,
+    socket: &mut S,
     dialer_challenge: [u8; 32],
-    listener_peer_id: PeerId,
     listener_challenge: [u8; 32],
+    shared_secret: Zeroizing<[u8; 64]>,
   ) -> io::Result<PeerId> {
     // Write our public key
     socket.write_all(&self.serai_key.public.to_bytes()).await?;
     socket.flush().await?;
 
-    let msg = borsh::to_vec(&(
-      dialer_peer_id.to_bytes(),
-      dialer_challenge,
-      listener_peer_id.to_bytes(),
-      listener_challenge,
-    ))
-    .unwrap();
-    let signature = self.serai_key.sign_simple(PROTOCOL.as_bytes(), &msg);
+    let msg = {
+      let key = Blake2b256::new()
+        .chain_update(dialer_challenge)
+        .chain_update(listener_challenge)
+        .finalize();
+      SimpleHmac::<Blake2b256>::new_from_slice(key.as_ref())
+        .map_err(io::Error::other)?
+        .chain_update(shared_secret)
+        .finalize_fixed()
+    };
+    let signature = self.serai_key.sign_simple(PROTOCOL.as_bytes(), msg.as_ref());
     socket.write_all(&signature.to_bytes()).await?;
     socket.flush().await?;
 
@@ -105,7 +107,7 @@ impl OnlyValidators {
       .map_err(|_| io::Error::other("invalid signature serialization"))?;
 
     public_key
-      .verify_simple(PROTOCOL.as_bytes(), &msg, &sig)
+      .verify_simple(PROTOCOL.as_bytes(), msg.as_ref(), &sig)
       .map_err(|_| io::Error::other("invalid signature"))?;
 
     Ok(peer_id_from_public(Public(public_key.to_bytes())))
@@ -113,44 +115,31 @@ impl OnlyValidators {
 }
 
 impl UpgradeInfo for OnlyValidators {
-  type Info = <noise::Config as UpgradeInfo>::Info;
-  type InfoIter = <noise::Config as UpgradeInfo>::InfoIter;
+  type Info = &'static str;
+  type InfoIter = core::iter::Once<Self::Info>;
   fn protocol_info(&self) -> Self::InfoIter {
-    // A keypair only causes an error if its sign operation fails, which is only possible with RSA,
-    // which isn't used within this codebase
-    noise::Config::new(&self.noise_keypair).unwrap().protocol_info()
+    core::iter::once(PROTOCOL)
   }
 }
 
 impl<S: 'static + Send + Unpin + AsyncRead + AsyncWrite> InboundConnectionUpgrade<S>
   for OnlyValidators
 {
-  type Output = (PeerId, noise::Output<S>);
+  type Output = (PeerId, Encrypted<S>);
   type Error = io::Error;
   type Future = Pin<Box<dyn Send + Future<Output = Result<Self::Output, Self::Error>>>>;
 
   fn upgrade_inbound(
     self,
     socket: S,
-    info: <Self as UpgradeInfo>::Info,
+    _info: <Self as UpgradeInfo>::Info,
   ) -> <Self as InboundConnectionUpgrade<S>>::Future {
     Box::pin(async move {
-      let (dialer_noise_peer_id, mut socket) = noise::Config::new(&self.noise_keypair)
-        .unwrap()
-        .upgrade_inbound(socket, info)
-        .await
-        .map_err(io::Error::other)?;
-
+      let mut socket = Encrypted::new(&mut OsRng, false, socket).await?;
+      let shared_secret = Zeroizing::new(*socket.shared_secret());
       let (our_challenge, dialer_challenge) = OnlyValidators::challenges(&mut socket).await?;
-      let dialer_serai_validator = self
-        .authenticate(
-          &mut socket,
-          dialer_noise_peer_id,
-          dialer_challenge,
-          PeerId::from_public_key(&self.noise_keypair.public()),
-          our_challenge,
-        )
-        .await?;
+      let dialer_serai_validator =
+        self.authenticate(&mut socket, dialer_challenge, our_challenge, shared_secret).await?;
       Ok((dialer_serai_validator, socket))
     })
   }
@@ -159,32 +148,21 @@ impl<S: 'static + Send + Unpin + AsyncRead + AsyncWrite> InboundConnectionUpgrad
 impl<S: 'static + Send + Unpin + AsyncRead + AsyncWrite> OutboundConnectionUpgrade<S>
   for OnlyValidators
 {
-  type Output = (PeerId, noise::Output<S>);
+  type Output = (PeerId, Encrypted<S>);
   type Error = io::Error;
   type Future = Pin<Box<dyn Send + Future<Output = Result<Self::Output, Self::Error>>>>;
 
   fn upgrade_outbound(
     self,
     socket: S,
-    info: <Self as UpgradeInfo>::Info,
+    _info: <Self as UpgradeInfo>::Info,
   ) -> <Self as OutboundConnectionUpgrade<S>>::Future {
     Box::pin(async move {
-      let (listener_noise_peer_id, mut socket) = noise::Config::new(&self.noise_keypair)
-        .unwrap()
-        .upgrade_outbound(socket, info)
-        .await
-        .map_err(io::Error::other)?;
-
+      let mut socket = Encrypted::new(&mut OsRng, true, socket).await?;
+      let shared_secret = Zeroizing::new(*socket.shared_secret());
       let (our_challenge, listener_challenge) = OnlyValidators::challenges(&mut socket).await?;
-      let listener_serai_validator = self
-        .authenticate(
-          &mut socket,
-          PeerId::from_public_key(&self.noise_keypair.public()),
-          our_challenge,
-          listener_noise_peer_id,
-          listener_challenge,
-        )
-        .await?;
+      let listener_serai_validator =
+        self.authenticate(&mut socket, our_challenge, listener_challenge, shared_secret).await?;
       Ok((listener_serai_validator, socket))
     })
   }

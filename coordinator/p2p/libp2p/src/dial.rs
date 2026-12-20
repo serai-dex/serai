@@ -5,10 +5,8 @@ use rand_core::{RngCore as _, OsRng};
 
 use serai_client_serai::{RpcError, Serai};
 
-use libp2p::{
-  core::multiaddr::{Protocol, Multiaddr},
-  swarm::dial_opts::DialOpts,
-};
+use libp2p_core::multiaddr::{Protocol, Multiaddr};
+use libp2p_swarm::dial_opts::DialOpts;
 
 use serai_task::ContinuallyRan;
 
@@ -98,8 +96,7 @@ impl ContinuallyRan for DialTask {
               usize::try_from(OsRng.next_u64() % u64::try_from(potential_peers.len()).unwrap())
                 .unwrap();
             let randomly_selected_peer = potential_peers.swap_remove(index_to_dial);
-            let Ok(randomly_selected_peer) = libp2p::Multiaddr::from_str(&randomly_selected_peer)
-            else {
+            let Ok(randomly_selected_peer) = Multiaddr::from_str(&randomly_selected_peer) else {
               log::error!(
                 "peer from substrate wasn't a valid `Multiaddr`: {randomly_selected_peer}"
               );

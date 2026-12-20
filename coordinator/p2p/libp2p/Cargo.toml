@@ -20,7 +20,9 @@ workspace = true
 rand_core = { version = "0.6", default-features = false, features = ["std"] }
 
 zeroize = { version = "1.5", default-features = false, features = ["std"] }
-blake2 = { version = "0.11", default-features = false, features = ["alloc"] }
+blake2 = { version = "0.11", default-features = false, features = ["zeroize"] }
+hmac = { version = "0.13", default-features = false, features = ["zeroize"] }
+
 schnorrkel = { version = "0.11", default-features = false, features = ["std"] }
 
 hex = { version = "0.4", default-features = false, features = ["std"] }
@@ -37,8 +39,19 @@ pin-project-lite = { version = "0.2", default-features = false }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 async-channel = { version = "2.3.1", default-features = false }
 tokio = { version = "1", default-features = false, features = ["sync"] }
-libp2p = { version = "0.57", default-features = false, features = ["tokio", "tcp", "noise", "yamux", "ping", "request-response", "gossipsub", "macros"] }
+
+libp2p-identity = { version = "0.3", default-features = false, features = ["peerid"] }
+libp2p-core = { version = "0.44", default-features = false }
+libp2p-tcp = { version = "0.45", default-features = false, features = ["tokio"] }
+libp2p-yamux = { version = "0.48", default-features = false }
+libp2p-allow-block-list = { version = "0.7", default-features = false }
+libp2p-connection-limits = { version = "0.7", default-features = false }
+libp2p-ping = { version = "0.48", default-features = false }
+libp2p-request-response = { version = "0.30", default-features = false }
+libp2p-gossipsub = { version = "0.50", default-features = false }
+libp2p-swarm = { version = "0.48", default-features = false, features = ["tokio", "macros"] }
 
 log = { version = "0.4", default-features = false, features = ["std"] }
 serai-task = { path = "../../../common/task", version = "0.1" }
 serai-coordinator-p2p = { path = "../" }
+serai-transport-encryption = { path = "../encryption" }
