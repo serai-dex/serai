@@ -43,16 +43,7 @@ impl PublicKey {
 
     /*
       Add a small-order point so the public key isn't distinguishable as being within the
-      odd-prime-order subgroup, and is instead uniform to the entire curve.
-
-      The resulting point may only be uniform to the entire curve under a computational assumption,
-      assuming an honest key generation algorithm. The MSB of the scalar bit is always set, while
-      the two LSBs are never set. The discrete logarithm of it to the basepoint may be biased from
-      a uniformly-sampled element of the scalar field accordingly.
-
-      The statistical deviation is not defined here, nor is a tight reduction to the discrete-log
-      problem. Instead, it's solely acknowledged this may technically rely on a computational
-      assumption of distinguishing x448 scalars from uniform elements of the scalar field.
+      odd-prime-order subgroup, instead uniform to the entire elliptic curve.
     */
     {
       let small_order_i = rng.next_u32() & 0b11;
