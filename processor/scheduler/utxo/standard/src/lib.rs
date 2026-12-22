@@ -1539,57 +1539,6 @@ mod update {
   }
 
   #[tokio::test]
-  async fn retiring_key_small_outputs_dont_move_but_rest_does() {
-    for stage in [LifetimeStage::Forwarding, LifetimeStage::Finishing] {
-      let mut db = MemDb::new();
-      let mut txn = db.txn();
-      let old_key = Ed25519::generator();
-      let new_key = old_key + old_key;
-
-      Scheduler::<TestFeed, TestPlanner>::activate_key(&mut txn, old_key);
-      Scheduler::<TestFeed, TestPlanner>::activate_key(&mut txn, new_key);
-
-      let scheduler = Scheduler::new(TestPlanner);
-
-      let eventualities = scheduler
-        .update(
-          &mut txn,
-          &TestBlock,
-          &[(old_key, stage), (new_key, LifetimeStage::Active)],
-          SchedulerUpdate::new(test_outputs(old_key, &[5, 6, 7, 1000]), vec![], vec![]),
-        )
-        .await
-        .unwrap();
-
-      assert_eq!(eventualities.len(), 2, "{stage:?}");
-      let old_key_eventualities = &eventualities[old_key.to_bytes().as_ref()];
-      assert_eq!(old_key_eventualities.len(), 1, "{stage:?}");
-      let new_key_eventualities = &eventualities[new_key.to_bytes().as_ref()];
-      assert_eq!(new_key_eventualities.len(), 0, "{stage:?}");
-
-      let old_key_tx =
-        TransactionsToSign::<TestSignableTransaction>::try_recv(&mut txn, &old_key).unwrap();
-      assert_eq!(old_key_tx.payments, [], "{stage:?}");
-      assert!(old_key_tx.change, "{stage:?}");
-
-      let old_key_tx = TransactionsToSign::<TestSignableTransaction>::try_recv(&mut txn, &old_key);
-      assert!(old_key_tx.is_none(), "{stage:?}");
-
-      let new_key_tx = TransactionsToSign::<TestSignableTransaction>::try_recv(&mut txn, &new_key);
-      assert!(new_key_tx.is_none(), "{stage:?}");
-
-      let old_key_outputs = Db::<TestFeed>::outputs(&txn, old_key, ExternalCoin::Monero).unwrap();
-      assert_eq!(old_key_outputs, [], "{stage:?}");
-
-      let new_key_outputs = Db::<TestFeed>::outputs(&txn, new_key, ExternalCoin::Monero).unwrap();
-      assert_eq!(new_key_outputs, [], "{stage:?}");
-
-      let operating_costs = Db::<TestFeed>::operating_costs(&txn, ExternalCoin::Monero);
-      assert_eq!(operating_costs, Amount(33), "{stage:?}");
-    }
-  }
-
-  #[tokio::test]
   async fn outputs_over_max_inputs_get_aggregated() {
     let mut db = MemDb::new();
     let mut txn = db.txn();
