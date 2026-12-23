@@ -103,7 +103,45 @@ impl<S: AsyncRead> Encrypted<S> {
     if encryption.packet_in_progress() {
       let remaining = &mut encryption.packet[usize::from(encryption.packet_progress) ..];
       let read_len = match projection.transport.poll_read(cx, remaining) {
-        Poll::Ready(Ok(read_len)) => read_len,
+        Poll::Ready(Ok(read_len)) => {
+          /*
+            `futures_io::{AsyncRead, AsyncWrite}` do not specify a way of handling EOF. The
+            following is specified by `futures_io::AsyncRead::poll_read`:
+
+            > If no data is available for reading, the method returns Poll::Pending and arranges
+            > for the current task (via cx.waker().wake_by_ref()) to receive a notification when
+            > the object becomes readable or is closed.
+
+            Presumably, `io::ErrorKind::UnexpectedEof` would be used for a socket which is read
+            from after being closed. as if no data is avilable (due to it being closed), it should
+            otherwise return `Poll::Pending`.
+
+            However, `tokio::{AsyncRead, AsyncWrite}` explicitly considers `Ok(0)` as the signifier
+            for EOF (unless the buffer to read into is empty, which is not the case here).
+            `libp2p-tcp`, at this time, maps `tokio::tcp::TcpStream` _directly_ from `tokio`'s APIs
+            to `future-io`'s, propagating this design choice (despite the incoherent traits):
+
+            https://github.com/libp2p/rust-libp2p/issues/6907
+
+            It should be noted `std::io::{Read, Write}` also consider `Ok(0)` as an EOF signifier,
+            and this _may_ be the undocumented intent for `futures-io`?
+
+            https://github.com/rust-lang/futures-rs/issues/2713#issuecomment-1449254194
+
+            Regardless, `Ok(0)` is either an incorrect implementation of `futures_io::AsyncRead`,
+            _or_ it's an EOF signifier which is still incorrect in this location _or_ it's an EOF
+            signifier which is correct to the intent but was actually documented or defined as
+            correct behavior.
+
+            For these reasons, we error on `Ok(0)` for having a faulty implementation of
+            `AsyncRead`. If it is in fact an EOF signifier, while we do not gracefully propagate
+            it, we hopefully still successfully communicate the end of the socket's validity.
+          */
+          if read_len == 0 {
+            Err(io::Error::other("`AsyncRead` implementation returned `Ok(0)` (EOF?)"))?;
+          }
+          read_len
+        }
         Poll::Pending => {
           poll_read_scheduled_wake_up = true;
           0
@@ -205,7 +243,12 @@ impl<S: AsyncWrite> Encrypted<S> {
     if encryption.packet_in_progress() {
       let remaining = &mut encryption.packet[usize::from(encryption.packet_progress) ..];
       let written_len = match projection.transport.poll_write(cx, remaining) {
-        Poll::Ready(Ok(written_len)) => written_len,
+        Poll::Ready(Ok(written_len)) => {
+          if written_len == 0 {
+            Err(io::Error::other("`AsyncWrite` implementation returned `Ok(0)` (EOF?)"))?;
+          }
+          written_len
+        }
         Poll::Pending => {
           poll_write_scheduled_wake_up = true;
           0
