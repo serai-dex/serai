@@ -117,7 +117,8 @@ public key with a even-order term added:
 3) Set `a2 = a1 - p`
 4) Set `r2 = elligator2_inverse(-a2)`
 5) If the prior step failed, return to the first step
-6) Output `r1, r2`
+6) Sample a bit `r2_neg`. If `r2_neg` is `1`, set `r2 = -r2`
+7) Output `r1, r2`
 
 Decoding is straightforward with `p = elligator2(r1) + elligator2(r2)`.
 
