@@ -24,7 +24,7 @@ At this time,
 
 - A 256-bit encryption key is used.
 
-- A 256-bit Message authentication Code (MAC) is used.
+- A 128-bit Message authentication Code (MAC) is used.
 
 All bytes from this transport attempt to be statistically indistinguishable
 from random, assuming the shared secret is computationally hard to recover.
