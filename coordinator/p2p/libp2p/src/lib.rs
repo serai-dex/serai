@@ -37,7 +37,11 @@ use serai_cosign::SignedCosign;
 use tributary_framework::{ReadWriteAsBorsh, Transaction, Block};
 
 use libp2p_identity::PeerId;
-use libp2p_core::{multihash::Multihash, Transport as _, muxing::StreamMuxerBox};
+use libp2p_core::{
+  multihash::Multihash,
+  transport::{Transport as _, timeout::TransportTimeout},
+  muxing::StreamMuxerBox,
+};
 use libp2p_tcp::{Config as TcpConfig, tokio::Transport as TcpTransport};
 use libp2p_allow_block_list as allow_block_list;
 use libp2p_connection_limits::{self as connection_limits, ConnectionLimits};
@@ -212,12 +216,35 @@ impl<Tx: 'static + Send + Transaction> Libp2pSend<Tx> {
       let serai_key = identity_keypair(serai_key);
       let peer_id = peer_id_from_public(Public(serai_key.public.to_bytes()));
 
-      let transport = TcpTransport::new(TcpConfig::default().nodelay(true))
-        .upgrade(libp2p_core::upgrade::Version::V1)
-        .authenticate(OnlyValidators { serai_key })
-        .multiplex(libp2p_yamux::Config::default())
-        .map(|(peer_id, muxer), _connected_point| (peer_id, StreamMuxerBox::new(muxer)))
-        .boxed();
+      let transport = {
+        let transport = TcpTransport::new(TcpConfig::default().nodelay(true))
+          .upgrade(libp2p_core::upgrade::Version::V1)
+          .authenticate(OnlyValidators { serai_key })
+          .multiplex(libp2p_yamux::Config::default())
+          .map(|(peer_id, muxer), _connected_point| (peer_id, StreamMuxerBox::new(muxer)));
+
+        /*
+          Allow five round-trip messages when creating a new transport.
+
+          At the time of writing, `OnlyValidators` will:
+          - Immediately the encryption messages (one unit of latency)
+          - Send the challenges (one unit of latency)
+          - Send the validator's signatures (one unit of latency)
+
+          With no round-trips present. However, in the future, it's forseeable that the encryption
+          will have the dialer send a public key and the listener _respond with_ an encapsulated
+          key, using a complete round-trip just for itself.
+
+          This presumably leaves three round trips of latency for Libp2p to handle its protocol
+          negotiation, upgrades, and so on.
+
+          It should be noted that (at the time of writing) Libp2p defaults to 10 seconds while this
+          is 15 seconds (so it should be plenty).
+        */
+        let transport = TransportTimeout::new(transport, LATENCY_TIME.checked_mul(2 * 5).unwrap());
+
+        transport.boxed()
+      };
 
       let behavior = Behavior {
         allow_list: allow_block_list::Behaviour::default(),
