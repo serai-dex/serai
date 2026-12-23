@@ -18,7 +18,7 @@ pub(crate) fn map(bytes: <FieldElement as PrimeField>::Repr) -> (FieldElement, F
   let r = FieldElement_from_uniform_slice(bytes.as_ref());
   let r2 = r.square();
   let u1 = FieldElement::NEG_A * (FieldElement::ONE - r2).invert().unwrap_or(FieldElement::ZERO);
-  <_>::conditional_select(&u1, &FieldElement::NEG_A, u1.is_zero());
+  let u1 = <_>::conditional_select(&u1, &FieldElement::NEG_A, u1.is_zero());
   let u12 = u1.square();
   let u13 = u12 * u1;
   let gu1 = u13 + (FieldElement::A * u12) + u1;
