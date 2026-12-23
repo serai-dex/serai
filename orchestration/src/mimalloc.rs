@@ -1,6 +1,6 @@
 use crate::Os;
 
-const MIMALLOC_VERSION: &str = "d152301e379fd5040408a9a1f60b4b0db9811ab4"; // 3.7.2
+const MIMALLOC_VERSION: &str = "b6d7aea7fb5715860553ed358d8beccab6de7902"; // 3.7.3
 const HARDENING_FLAGS: &str = "-DMI_SECURE=FULL -DMI_GUARDED=ON -DMI_XMALLOC=ON";
 #[rustfmt::skip]
 const CONFIG_FLAGS: &str =

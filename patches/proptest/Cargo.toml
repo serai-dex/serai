@@ -1,9 +1,9 @@
 [package]
-name = "libp2p-dns"
-version = "0.45.99"
+name = "proptest"
+version = "1.99.99"
 description = "Patch to an empty crate"
 license = "MIT"
-repository = "https://github.com/serai-dex/serai/tree/develop/patches/libp2p-dns"
+repository = "https://github.com/serai-dex/serai/tree/develop/patches/proptest"
 edition = "2021"
 
 [package.metadata.docs.rs]
@@ -13,4 +13,6 @@ rustdoc-args = ["--cfg", "docsrs"]
 [workspace]
 
 [features]
-tokio = []
+no_std = []
+alloc = []
+std = []

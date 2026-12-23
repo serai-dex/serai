@@ -341,9 +341,7 @@ overflow-checks = false
 
 [patch.crates-io]
 # Point to empty crates for crates unused within in our tree
-libp2p-dns = { path = "patches/libp2p-dns" }
-libp2p-quic = { path = "patches/libp2p-quic" }
-libp2p-upnp = { path = "patches/libp2p-upnp" }
+proptest = { path = "patches/proptest" }
 # Only needed to build `rustls-platform-verifier`, `hickory-proto` for Android
 jni = { path = "patches/jni" }
 # Only needed to build `libp2p-swarm` for WASM, which we don't
