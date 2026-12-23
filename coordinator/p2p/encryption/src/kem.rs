@@ -10,6 +10,7 @@ use crate::PACKET_SIZE_USIZE;
 pub(super) type SharedSecret = Zeroizing<blake2::digest::Output<Blake2b512>>;
 
 pub(super) struct Kem {
+  our_kem: [u8; PACKET_SIZE_USIZE],
   x448: x448::PrivateKey,
 }
 
@@ -35,12 +36,15 @@ impl Kem {
       // Fill whatever remains of the packet with random bytes
       rng.fill_bytes(key_exchange);
     }
-    (Self { x448: x448_private_key }, key_exchange)
+    (Self { our_kem: key_exchange, x448: x448_private_key }, key_exchange)
   }
 
-  pub(super) fn shared_secret(self, packet: &[u8; PACKET_SIZE_USIZE]) -> SharedSecret {
+  pub(super) fn shared_secret(
+    self,
+    is_dialer: bool,
+    packet: &[u8; PACKET_SIZE_USIZE],
+  ) -> SharedSecret {
     let mut x448 = <minimal_ed448::Decaf448 as GroupEncoding>::Repr::default();
-
     {
       let mut packet = packet.as_ref();
 
@@ -51,8 +55,17 @@ impl Kem {
 
       let _ = packet;
     }
-
     let x448 = x448::PublicKey::from_uniform_bytes_compact(x448) * &self.x448;
-    Zeroizing::new(Blake2b512::digest(x448))
+
+    let (dialer_kem, listener_kem) =
+      if is_dialer { (&self.our_kem, packet) } else { (packet, &self.our_kem) };
+
+    Zeroizing::new(
+      Blake2b512::new()
+        .chain_update(dialer_kem)
+        .chain_update(listener_kem)
+        .chain_update(x448)
+        .finalize(),
+    )
   }
 }

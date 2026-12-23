@@ -56,7 +56,7 @@ impl<S: Unpin + AsyncRead + AsyncWrite> Encrypted<S> {
       transport.write_all(&key_exchange_packet).await?;
       transport.flush().await?;
       transport.read_exact(&mut key_exchange_packet).await?;
-      key_exchange.shared_secret(&key_exchange_packet)
+      key_exchange.shared_secret(is_dialer, &key_exchange_packet)
     };
 
     let (dialer, listener): (&EncryptionKey, &EncryptionKey) =

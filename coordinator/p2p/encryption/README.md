@@ -2,7 +2,7 @@
 
 This module offers encryption and authentication over a transport. The
 authentication property is _solely_ that the message is from someone with
-knowledge of the shared key and that the message has not been tampered with.
+knowledge of the shared secret and that the message has not been tampered with.
 This prevents a man-in-the-middle from tampering with messages or replacing the
 connected-to party without it being detected.
 
@@ -41,10 +41,16 @@ indistinguishable from uniform due to the methodology from the
 itself is x448 as standardized in
 [RFC 7748](https://www.rfc-editor.org/rfc/rfc7748.html).
 
-The first messages exchanged are these encodings to derive a shared key, padded
-with random bytes to the length of a packet. The shared key is hashed with
-Blake2b-512. The first half of the digest is used as the encryption key for the
-dialer's messages, the second half as the encryption key for the listener's.
+The first messages exchanged are these encodings to derive a shared key,
+padded with random bytes to the length of a packet. The shared secret is the
+Blake2b-512 hash of the concatenation of:
+
+- the dialer's key-exchange packet
+- listener's key-exchange packet
+- the x448 shared key
+
+The first half of the digest is used as the encryption key for the dialer's
+messages, the second half as the encryption key for the listener's.
 
 Encryption is performed via via ChaCha20 as standardized in
 [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439.html). Its nonce is a simple
