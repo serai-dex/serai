@@ -177,7 +177,29 @@ impl<'a> core::ops::Mul<&'a PrivateKey> for PublicKey {
 
     // Per Fermat's little Theorem, `z_2.pow(p - 2)` is the multiplicative inverse of `z_2 mod p`
     let z_pow_neg_2 = z_2.invert().unwrap_or(FieldElement::ZERO);
-    SharedSecret((x_2 * z_pow_neg_2).to_repr())
+    let result = SharedSecret((x_2 * z_pow_neg_2).to_repr());
+
+    x_2.zeroize();
+    z_2.zeroize();
+    x_3.zeroize();
+    z_3.zeroize();
+    // This is a best-effort attempt to zeroize `swap` despite lacking `Choice: Zeroize`
+    // TODO: Properly zeroize when `subtle` is replaced with `ctutils`
+    {
+      // Assign this variable an 'unknown' value, attempting to prevent inlining `0` as a constant
+      swap = core::hint::black_box(Choice::from(0u8));
+      /*
+        Attempt to zeroize the `u8` inside the `Choice`, if the copy is optimized into a move since
+        `swap` isn't further used and `swap, swap as u8` SHOULD be identical
+        (despite the lack of `repr(transparent)`).
+
+        Even if is copied out, it should at least flag that the value written to `swap` is used,
+        hopefully preventing optimizing out writing `0` to `swap`.
+      */
+      swap.unwrap_u8().zeroize();
+    }
+
+    result
   }
 }
 

@@ -149,9 +149,14 @@ impl Point {
         term = Self::conditional_select(&term, candidate, bits.ct_eq(&j));
       }
       match result {
-        Some(result) => *result = *result + term,
-        None => *result = Some(term),
+        Some(result) => {
+          *result = *result + term;
+        }
+        None => {
+          *result = Some(term);
+        }
       }
+      term.zeroize();
     };
 
     let mut result: Option<Self> = None;
