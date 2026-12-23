@@ -318,21 +318,17 @@ impl<S: AsyncWrite> AsyncWrite for Encrypted<S> {
     }
   }
 
-  fn poll_close(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+  fn poll_close(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
     let encryption: &Encryption = if self.is_dialer { &self.dialer } else { &self.listener };
 
     // If we have a packet or message in progress, flush before close
     if encryption.packet_in_progress() || (encryption.message_progress != 0) {
-      match self.poll_flush(cx) {
-        Poll::Ready(Ok(())) => {
-          cx.waker().wake_by_ref();
-          Poll::Pending
-        }
-        Poll::Ready(Err(e)) => Poll::Ready(Err(e)),
-        Poll::Pending => Poll::Pending,
+      match self.as_mut().poll_flush(cx) {
+        Poll::Ready(Ok(())) => {}
+        Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
+        Poll::Pending => return Poll::Pending,
       }
-    } else {
-      self.project().transport.poll_close(cx)
     }
+    self.project().transport.poll_close(cx)
   }
 }
