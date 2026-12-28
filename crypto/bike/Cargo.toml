@@ -1,0 +1,30 @@
+[package]
+name = "bike"
+version = "0.0.1"
+description = "Bit Flipping Key Encapsulation"
+license = "MIT"
+repository = "https://github.com/serai-dex/serai/tree/develop/crypto/bike"
+authors = ["Luke Parker <lukeparker5132@gmail.com>"]
+keywords = ["pq", "kem", "bike"]
+edition = "2024"
+rust-version = "1.88"
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints]
+workspace = true
+
+[dependencies]
+rand_core = { version = "0.10", default-features = false }
+# `extra-sizes` is needed for the 256-bit parameters' satisfaction of `R_LIMBS as Mul<U2>`
+hybrid-array = { version = "0.4", default-features = false, features = ["zeroize", "extra-sizes"] }
+crypto-bigint = { version = "0.7.9", default-features = false, features = ["zeroize"] }
+sha3 = { version = "0.12", default-features = false, features = ["zeroize"] }
+shake = { version = "0.1", default-features = false, features = ["zeroize"] }
+
+[dev-dependencies]
+getrandom = { version = "0.4", default-features = false, features = ["sys_rng"] }
+
+[features]

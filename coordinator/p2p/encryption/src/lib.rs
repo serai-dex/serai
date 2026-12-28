@@ -21,7 +21,7 @@ use rand_core::{RngCore, CryptoRng};
 use futures_util::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 
 mod kem;
-use kem::{SharedSecret, Kem};
+use kem::{SharedSecret, KemPacket, Kem};
 
 mod encryption;
 use encryption::{EncryptionKey, Encryption};
@@ -44,19 +44,45 @@ pin_project_lite::pin_project! {
   }
 }
 
+/// A way to spawn blocking functions on a thread pool, with the API of a future.
+///
+/// This is explicitly intended to not block the asynchronous executor by doing non-trivial compute
+/// within a future. However, rather than this library simply spawning a thread itself, it lets the
+/// caller define how to actually execute the function.
+///
+/// For those who use the [`tokio`](https://docs.rs/tokio) executor, this should be its
+/// [`spawn_blocking`](https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html).
+pub trait SpawnBlocking {
+  /// The future for the result of a spawned task.
+  type Future<R>: Future<Output = R>;
+  /// Spawn a blocking function onto a thread.
+  fn spawn_blocking<R: 'static + Send, F: 'static + Send + FnOnce() -> R>(f: F) -> Self::Future<R>;
+}
+
 impl<S: Unpin + AsyncRead + AsyncWrite> Encrypted<S> {
   /// Layer encryption onto this transport.
-  pub async fn new(
-    rng: &mut (impl RngCore + CryptoRng),
+  pub async fn new<E: SpawnBlocking>(
+    rng: impl 'static + Send + RngCore + CryptoRng,
     is_dialer: bool,
     mut transport: S,
   ) -> io::Result<Self> {
     let shared_secret = {
-      let (key_exchange, mut key_exchange_packet) = Kem::new(rng);
-      transport.write_all(&key_exchange_packet).await?;
-      transport.flush().await?;
-      transport.read_exact(&mut key_exchange_packet).await?;
-      key_exchange.shared_secret(is_dialer, &key_exchange_packet)
+      if is_dialer {
+        let (key_exchange, mut key_exchange_packet) =
+          E::spawn_blocking(move || Kem::dialer(rng)).await;
+        transport.write_all(&key_exchange_packet).await?;
+        transport.flush().await?;
+        transport.read_exact(&mut key_exchange_packet).await?;
+        E::spawn_blocking(move || key_exchange.shared_secret(key_exchange_packet)).await
+      } else {
+        let mut key_exchange_packet: KemPacket = [0; _];
+        transport.read_exact(&mut key_exchange_packet).await?;
+        let (shared_secret, key_exchange_packet) =
+          E::spawn_blocking(move || Kem::listener(rng, key_exchange_packet)).await;
+        transport.write_all(&key_exchange_packet).await?;
+        transport.flush().await?;
+        shared_secret
+      }
     };
 
     let (dialer, listener): (&EncryptionKey, &EncryptionKey) =

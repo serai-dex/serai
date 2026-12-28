@@ -31,6 +31,8 @@ members = [
   "crypto/frost",
   "crypto/schnorrkel",
 
+  "crypto/bike",
+
   "networks/bitcoin",
 
   "networks/ethereum/build-contracts",

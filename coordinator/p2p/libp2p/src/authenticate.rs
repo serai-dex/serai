@@ -1,4 +1,7 @@
-use core::{pin::Pin, future::Future};
+use core::{
+  pin::Pin,
+  task::{Poll, Context},
+};
 use std::io;
 
 use zeroize::Zeroizing;
@@ -20,6 +23,25 @@ use libp2p_core::upgrade::{UpgradeInfo, InboundConnectionUpgrade, OutboundConnec
 use serai_transport_encryption::Encrypted;
 
 use crate::peer_id_from_public;
+
+#[repr(transparent)]
+struct UnwrapJoinHandle<T>(tokio::task::JoinHandle<T>);
+impl<T> Future for UnwrapJoinHandle<T> {
+  type Output = T;
+  fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<T> {
+    match (unsafe { self.map_unchecked_mut(|Self(future)| future) }).poll(cx) {
+      Poll::Ready(result) => Poll::Ready(result.expect("failed to join task")),
+      Poll::Pending => Poll::Pending,
+    }
+  }
+}
+struct TokioSpawnBlocking;
+impl serai_transport_encryption::SpawnBlocking for TokioSpawnBlocking {
+  type Future<R> = UnwrapJoinHandle<R>;
+  fn spawn_blocking<R: 'static + Send, F: 'static + Send + FnOnce() -> R>(f: F) -> Self::Future<R> {
+    UnwrapJoinHandle(tokio::task::spawn_blocking(f))
+  }
+}
 
 const PROTOCOL: &str = "/serai/coordinator/validators";
 
@@ -135,7 +157,7 @@ impl<S: 'static + Send + Unpin + AsyncRead + AsyncWrite> InboundConnectionUpgrad
     _info: <Self as UpgradeInfo>::Info,
   ) -> <Self as InboundConnectionUpgrade<S>>::Future {
     Box::pin(async move {
-      let mut socket = Encrypted::new(&mut OsRng, false, socket).await?;
+      let mut socket = Encrypted::new::<TokioSpawnBlocking>(OsRng, false, socket).await?;
       let shared_secret = Zeroizing::new(*socket.shared_secret());
       let (our_challenge, dialer_challenge) = OnlyValidators::challenges(&mut socket).await?;
       let dialer_serai_validator =
@@ -158,7 +180,7 @@ impl<S: 'static + Send + Unpin + AsyncRead + AsyncWrite> OutboundConnectionUpgra
     _info: <Self as UpgradeInfo>::Info,
   ) -> <Self as OutboundConnectionUpgrade<S>>::Future {
     Box::pin(async move {
-      let mut socket = Encrypted::new(&mut OsRng, true, socket).await?;
+      let mut socket = Encrypted::new::<TokioSpawnBlocking>(OsRng, true, socket).await?;
       let shared_secret = Zeroizing::new(*socket.shared_secret());
       let (our_challenge, listener_challenge) = OnlyValidators::challenges(&mut socket).await?;
       let listener_serai_validator =

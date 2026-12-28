@@ -12,7 +12,12 @@ encryption with the necessary properties. Any consumers which require
 authentication of a message's origin MUST independently apply a method of
 message authentication.
 
-This transport intends to offer 128-bit computational and statistical security.
+This transport intends to offer 128 bits of computational security, with any
+statistical security, correctness parameters set equivalently. For post-quantum
+protocols, NIST's definition of Level I (paraphrased, as computationally secure
+as AES-128 in a certain model) is considered to be _equivalent_ to a 128-bit
+computational security parameter.
+
 At this time,
 
 - A 448-bit elliptic curve is used, where this is only expected to provide
@@ -22,32 +27,71 @@ At this time,
   chosen 448-bit elliptic curve key exchange (x448), and for further margin
   against improved cryptanalysis.
 
+- BIKE is used with the parameters submitted to NIST for a target of 192-bit
+  security, where this is only expected to provide 128-bit security. This is
+  due to the [following analysis](https://eprint.iacr.org/2025/153) which
+  showed the submitted parameters to not meet the target
+  Decoding Failure Rate (DFR) and for further margin against the alleged
+  immaturity of such analyses of BIKE's DFR.
+
 - A 256-bit encryption key is used.
 
 - A 128-bit Message authentication Code (MAC) is used.
 
-All bytes from this transport attempt to be statistically indistinguishable
-from random, assuming the shared secret is computationally hard to recover.
-This property MAY be relaxed upon the adoption of a hybrid key exchange with a
-post-quantum algorithm.
+The bytes of each packet from this transport attempt to be indistinguishable
+from random. If the bytes of a packet from this transport _can_ be
+distinguished from random, with less than 128 bits of work, it will be
+considered a bug but with _no impact to security_. The offering of packets
+indistinguishable from random is solely presented on a good faith, best effort
+basis.
 
 ### Methodology
 
-When encryption begins, the dialer and listener both create an ephemeral x448
-private key whose corresponding public key can have the inverse of the
-Elligator 2 map applied. The encoding of this public key is statistically
-indistinguishable from uniform due to the methodology from the
+When a connection is made, the dialer creates an ephemeral x448 private key
+whose corresponding public key can have the inverse of the Elligator 2 map
+applied. The encoding of this public key is statistically indistinguishable
+from uniform due to the methodology from the
 [`minimal-ed448`](https://docs.rs/minimal-ed448) crate, while the key exchange
-itself is x448 as standardized in
-[RFC 7748](https://www.rfc-editor.org/rfc/rfc7748.html).
+itself is otherwise x448 as standardized in
+[RFC 7748](https://www.rfc-editor.org/rfc/rfc7748.html). The dialer also
+creates an ephemeral BIKE key pair. The encoding of this encapsulation key is
+_computationally_ indistinguishable from uniform due to the methodology from
+the [`bike`](https://docs.rs/bike) crate, while the key encapsulation itself is
+otherwise BIKE as specified in its
+[last submission in NIST](
+  https://bikesuite.org/files/v5.2/BIKE_Spec.2024.10.10.1.pdf
+).
 
-The first messages exchanged are these encodings to derive a shared key,
-padded with random bytes to the length of a packet. The shared secret is the
-Blake2b-512 hash of the concatenation of:
+The dialer sends the indistinguishably encoded x448 public key concatenated
+with the indistinguishably encoded BIKE encapsulation key to the listener,
+padded with random bytes to the length of a multiple of a packet's length.
 
-- the dialer's key-exchange packet
-- listener's key-exchange packet
+The listener receives the dialer's public key and encapsulation key, before
+sampling their own ephemeral x448 private key whose corresponding public key
+can have the inverse of the Elligator 2 map applied. They also encapsulate a
+randomly-sampled ephemeral key with the dialer's encapsulation key. The
+encoding of this encapsulation is _computationally_ indistinguishable from
+uniform due to the methodology from the [`bike`](https://docs.rs/bike) crate.
+
+The listener sends the indistinguishably encoded x448 public key concatenated
+with the indistinguishably encoded BIKE encapsulation to the listener, padded
+with random bytes to the length of a multiple of a packet's length.
+
+The shared secret is the Blake2b-512 hash of the concatenation of:
+
+- the dialer's key-exchange bytes
+- listener's key-exchange bytes
 - the x448 shared key
+- the BIKE encapsulated key
+
+This is approximate to the
+[UG hybrid framework from the CFRG draft for hybrid key exchanges](
+  https://www.ietf.org/archive/id/draft-irtf-cfrg-hybrid-kems-12.html#name-ug-framework-universal-comb
+),
+the security of which was analyzed in
+[StarFortress: Hybrid KEMs with Diffie-Hellman Inlining](
+  https://eprint.iacr.org/2026/125
+) by Deirdre Connolly and Paul Grubbs.
 
 The first half of the digest is used as the encryption key for the dialer's
 messages, the second half as the encryption key for the listener's.

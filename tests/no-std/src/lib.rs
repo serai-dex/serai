@@ -18,6 +18,8 @@ pub use embedwards25519;
 
 pub use schnorr_signatures;
 
+pub use bike;
+
 pub use tendermint_consensus;
 
 pub use ethereum_schnorr_contract;
