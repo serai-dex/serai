@@ -73,10 +73,11 @@ impl primitives::Block for Block {
     let mut res = HashMap::new();
     assert_eq!(self.0.block.transactions.len(), self.0.transactions.len());
     for (hash, tx) in self.0.block.transactions.iter().zip(&self.0.transactions) {
-      if let Some(eventuality) = eventualities.active_eventualities.get(&tx.prefix().extra) &&
+      let extra = tx.prefix().extra.as_slice();
+      if let Some(eventuality) = eventualities.active_eventualities.get(extra) &&
         eventuality.eventuality.matches(tx)
       {
-        res.insert(*hash, eventualities.active_eventualities.remove(&tx.prefix().extra).unwrap());
+        res.insert(*hash, eventualities.active_eventualities.remove(extra).unwrap());
       }
     }
     res

@@ -94,8 +94,8 @@ impl primitives::Eventuality for Eventuality {
   }
 
   // We define the lookup as our ID since the resolving transaction only has a singular possible ID
-  fn lookup(&self) -> Vec<u8> {
-    self.eventuality.extra()
+  fn lookup(&self) -> Box<[u8]> {
+    self.eventuality.extra().into()
   }
 
   fn singular_spent_output(&self) -> Option<Self::OutputId> {

@@ -22,7 +22,7 @@ pub trait Eventuality: Sized + Send + Sync {
   /// This is used to find the Eventuality a transaction MAY resolve so we don't have to check all
   /// transactions against all Eventualities. Once the potential resolved Eventuality is
   /// identified, the full check is performed.
-  fn lookup(&self) -> Vec<u8>;
+  fn lookup(&self) -> Box<[u8]>;
 
   /// The output the resolution of this Eventuality was supposed to spend.
   ///
@@ -42,7 +42,7 @@ pub struct EventualityTracker<E: Eventuality> {
   /// The active Eventualities.
   ///
   /// These are keyed by their lookups.
-  pub active_eventualities: HashMap<Vec<u8>, E>,
+  pub active_eventualities: HashMap<Box<[u8]>, E>,
 }
 
 impl<E: Eventuality> Default for EventualityTracker<E> {

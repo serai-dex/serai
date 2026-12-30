@@ -195,8 +195,8 @@ impl primitives::Eventuality for Eventuality {
     res
   }
 
-  fn lookup(&self) -> Vec<u8> {
-    self.0.nonce().to_le_bytes().to_vec()
+  fn lookup(&self) -> Box<[u8]> {
+    self.0.nonce().to_le_bytes().into()
   }
 
   fn singular_spent_output(&self) -> Option<Self::OutputId> {
