@@ -59,18 +59,19 @@ pub(super) enum SampleReason {
 }
 
 /// The "FY-CWW" function defined in section 2.4 of the BIKE specification.
-pub(super) fn constant_weight_words<LIMBS: ArraySize>(
+pub(super) fn constant_weight_words<LIMBS1: ArraySize, LIMBS2: ArraySize>(
   rng: &mut impl XofReader,
   #[expect(clippy::needless_pass_by_value)] kind: SampleReason,
-  weight: u32,
+  weight: u16,
   length: u32,
-) -> Array<Limb, LIMBS> {
-  let mut result = Array::<_, LIMBS>::from_fn(|_| Limb::ZERO);
+) -> (Array<Limb, LIMBS1>, Array<Limb, LIMBS2>) {
+  let mut result =
+    (Array::<_, LIMBS1>::from_fn(|_| Limb::ZERO), Array::<_, LIMBS2>::from_fn(|_| Limb::ZERO));
 
   for i_from_0 in 0 .. weight {
     let i = (weight - 1) - i_from_0;
-    let n = length - i;
-    let pos = i +
+    let n = length - u32::from(i);
+    let pos = u32::from(i) +
       match kind {
         SampleReason::Key => randint_uniform(rng, n),
         SampleReason::Error => randint_fixed_time(rng, n),
@@ -86,7 +87,7 @@ pub(super) fn constant_weight_words<LIMBS: ArraySize>(
       let mut already_set = Choice::FALSE;
       let mut i = 0u32;
       #[expect(clippy::explicit_counter_loop)]
-      for limb in &mut result {
+      for limb in result.0.iter_mut().chain(&mut result.1) {
         let this_limb = i.ct_eq(&limb_index);
 
         let bit_not_set_in_limb = ((*limb) & bit).ct_eq(&Limb::ZERO);
@@ -101,9 +102,18 @@ pub(super) fn constant_weight_words<LIMBS: ArraySize>(
     };
 
     // If the bit was already set, set bit `i`
-    let limb = i / Limb::BITS;
-    let bit = i % Limb::BITS;
-    result[usize::try_from(limb).unwrap()] |= Limb(Word::from(already_set.to_u8()) << bit);
+    {
+      let limb = u32::from(i) / Limb::BITS;
+      #[expect(clippy::as_conversions)] // `(u16 / u32) <= u16::MAX`, `usize::from(u16::MAX)`
+      let limb = limb as usize;
+      let limb = if let Some(limb) = limb.checked_sub(result.0.len()) {
+        &mut result.1[limb]
+      } else {
+        &mut result.0[limb]
+      };
+      let bit = u32::from(i) % Limb::BITS;
+      *limb |= Limb(Word::from(already_set.to_u8()) << bit);
+    }
   }
 
   result
@@ -111,13 +121,9 @@ pub(super) fn constant_weight_words<LIMBS: ArraySize>(
 
 #[test]
 fn test() {
-  use core::ops::Mul;
-
   use getrandom::SysRng;
   use rand_core::{Rng as _, UnwrapErr};
   let mut rng = UnwrapErr(SysRng);
-
-  use hybrid_array::typenum::U2;
 
   use shake::{Update as _, ExtendableOutput as _, Shake256};
 
@@ -128,27 +134,21 @@ fn test() {
   let mut rng = Shake256::default().chain(seed).finalize_xof();
 
   for (reason, weight, length) in [
-    (
-      SampleReason::Key,
-      u32::from(<P192 as Parameters>::W_DIV_2),
-      u32::from(<P192 as Parameters>::R),
-    ),
-    (
-      SampleReason::Error,
-      u32::from(<P192 as Parameters>::T),
-      2 * u32::from(<P192 as Parameters>::R),
-    ),
+    (SampleReason::Key, <P192 as Parameters>::W_DIV_2, u32::from(<P192 as Parameters>::R)),
+    (SampleReason::Error, <P192 as Parameters>::T, 2 * u32::from(<P192 as Parameters>::R)),
   ] {
-    let mut result = constant_weight_words::<<<P192 as Parameters>::R_LIMBS as Mul<U2>>::Output>(
-      &mut rng, reason, weight, length,
-    );
+    let result = constant_weight_words::<
+      <P192 as Parameters>::R_LIMBS,
+      <P192 as Parameters>::R_LIMBS,
+    >(&mut rng, reason, weight, length);
+    let mut result = result.0.concat(result.1);
 
     let mut weight = weight;
     for i in 0 .. length {
       let limb = i / Limb::BITS;
       let limb = &mut result[usize::try_from(limb).unwrap()];
 
-      weight = weight.wrapping_sub(u32::from(limb.lsb_to_choice().to_u8()));
+      weight = weight.wrapping_sub(u16::from(limb.lsb_to_choice().to_u8()));
       *limb >>= 1;
     }
     assert!(bool::from(weight.ct_eq(&0)));

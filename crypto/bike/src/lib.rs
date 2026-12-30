@@ -9,7 +9,7 @@ use core::ops::{Add, Mul};
 
 use rand_core::CryptoRng;
 use hybrid_array::{
-  typenum::{Unsigned, U2, U16},
+  typenum::{Unsigned, U0, U2, U16},
   Array,
 };
 use crypto_bigint::{
@@ -87,35 +87,47 @@ impl Mu {
   fn e<P: Parameters>(&self, m: &[u8]) -> (RingElement<P::R_LIMBS>, RingElement<P::R_LIMBS>) {
     #[expect(clippy::needless_borrows_for_generic_args)]
     let mut e = Shake256::default().chain(m).chain(&self.0).finalize_xof();
-    let mut e = constant_weight_words::<<P::R_LIMBS as Mul<U2>>::Output>(
+    let e = constant_weight_words::<P::R_LIMBS, P::R_LIMBS>(
       &mut e,
       SampleReason::Error,
-      u32::from(P::T),
+      P::T,
       2 * u32::from(P::R),
     );
 
-    let mut e_0 = RingElement::ZERO;
-    let mut e_1 = RingElement::ZERO;
-    for i in 0 .. (2 * u32::from(P::R)) {
-      let limb = i / Limb::BITS;
+    let r_limbs = u32::from(P::R).div_ceil(Limb::BITS);
+    #[expect(clippy::as_conversions)] // `(u16 / u32) <= u16::MAX`, `usize::from(u16::MAX)`
+    let r_limbs = r_limbs as usize;
+    let in_limb = u32::from(P::R) % Limb::BITS;
+    let offset = Limb::BITS - in_limb;
 
-      // `i <= (2 * u16::MAX), Limb::BITS > 1, (i / Limb::BITS) <= u16::MAX, usize::from(u16)`
-      const {
-        assert!(Limb::BITS > 1);
-      }
-      #[expect(clippy::as_conversions)]
-      let limb = limb as usize;
-
-      let limb = &mut e[limb];
-
-      let (i, e) =
-        if let Some(i) = i.checked_sub(u32::from(P::R)) { (i, &mut e_1) } else { (i, &mut e_0) };
-      // `((0 .. P::R) * 2) - P::R < P::R <= u16::MAX`
-      #[expect(clippy::as_conversions, clippy::cast_possible_truncation)]
-      let i = i as u16;
-      e.xor_i(i, limb.lsb_to_choice());
-      *limb >>= 1;
+    // Set `e_1` to `concat(e.0, e.1)[r_limbs .. (2 * r_limbs)]`
+    let mut e_1 = Array::<Limb, P::R_LIMBS>::from_fn(|_| Limb::ZERO);
+    for (i, limb) in e.0[r_limbs ..].iter().chain(&e.1).take(r_limbs).enumerate() {
+      e_1[i] = *limb;
     }
+    // Shift `e_1` up while setting its lowest bits to `e.0[r_limbs - 1][in_limb ..]`
+    if in_limb != 0 {
+      let mut carry = e.0[r_limbs - 1] >> in_limb;
+      for i in 0 .. r_limbs {
+        let next_carry = e_1[i] >> in_limb;
+        e_1[i] = (e_1[i] << offset) | carry;
+        carry = next_carry;
+      }
+      debug_assert!(bool::from(carry.is_zero()));
+    }
+    let e_1 = RingElement::from_limbs(e_1);
+
+    // Set `e_0` to `e.0[.. r_limbs]`
+    let mut e_0 = e.0;
+    for limb in &mut e_0[r_limbs ..] {
+      *limb = Limb::ZERO;
+    }
+    // Clear the bits belong to `e_1` from `e.0[r_limbs - 1]`
+    if in_limb != 0 {
+      e_0[r_limbs - 1] &= (Limb::ONE << in_limb) - Limb::ONE;
+    }
+    let e_0 = RingElement::from_limbs(e_0);
+
     (e_0, e_1)
   }
 }
@@ -150,19 +162,21 @@ impl<P: Parameters> DecapsulationKey<P> {
     let mut rng =
       Shake256::default().chain(&seed[.. <RHO_BYTES as Unsigned>::USIZE]).finalize_xof();
 
-    let h_0 = RingElement::from_limbs(constant_weight_words::<P::R_LIMBS>(
+    let (h_0, Array([])) = constant_weight_words::<P::R_LIMBS, U0>(
       &mut rng,
       SampleReason::Key,
-      u32::from(P::W_DIV_2),
+      P::W_DIV_2,
       u32::from(P::R),
-    ));
+    );
+    let h_0 = RingElement::from_limbs(h_0);
 
-    let h_1 = RingElement::from_limbs(constant_weight_words::<P::R_LIMBS>(
+    let (h_1, Array([])) = constant_weight_words::<P::R_LIMBS, U0>(
       &mut rng,
       SampleReason::Key,
-      u32::from(P::W_DIV_2),
+      P::W_DIV_2,
       u32::from(P::R),
-    ));
+    );
+    let h_1 = RingElement::from_limbs(h_1);
 
     let h = h_0.clone().invert(P::R).mul(&h_1, P::R);
     let h = EncapsulationKey(h);

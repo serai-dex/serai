@@ -18,7 +18,7 @@ workspace = true
 
 [dependencies]
 rand_core = { version = "0.10", default-features = false }
-# `extra-sizes` is needed for the 256-bit parameters' satisfaction of `R_LIMBS as Mul<U2>`
+# `extra-sizes` is needed for the 256-bit parameters' satisfaction of `R_LIMBS: ArraySize`
 hybrid-array = { version = "0.4.16", default-features = false, features = ["zeroize", "extra-sizes"] }
 crypto-bigint = { version = "0.7.9", default-features = false, features = ["zeroize"] }
 sha3 = { version = "0.12", default-features = false, features = ["zeroize"] }
