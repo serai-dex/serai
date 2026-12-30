@@ -27,12 +27,7 @@ At this time,
   chosen 448-bit elliptic curve key exchange (x448), and for further margin
   against improved cryptanalysis.
 
-- BIKE is used with the parameters submitted to NIST for a target of 192-bit
-  security, where this is only expected to provide 128-bit security. This is
-  due to the [following analysis](https://eprint.iacr.org/2025/153) which
-  showed the submitted parameters to not meet the target
-  Decoding Failure Rate (DFR) and for further margin against the alleged
-  immaturity of such analyses of BIKE's DFR.
+- BIKE is used with the ABPP parameters for a target of 128-bit security.
 
 - A 256-bit encryption key is used.
 
@@ -64,7 +59,8 @@ otherwise BIKE as specified in its
 
 The dialer sends the indistinguishably encoded x448 public key concatenated
 with the indistinguishably encoded BIKE encapsulation key to the listener,
-padded with random bytes to the length of a multiple of a packet's length.
+padded with random bytes to the smallest sufficient multiple of a packet's
+length.
 
 The listener receives the dialer's public key and encapsulation key, before
 sampling their own ephemeral x448 private key whose corresponding public key
@@ -75,7 +71,8 @@ uniform due to the methodology from the [`bike`](https://docs.rs/bike) crate.
 
 The listener sends the indistinguishably encoded x448 public key concatenated
 with the indistinguishably encoded BIKE encapsulation to the listener, padded
-with random bytes to the length of a multiple of a packet's length.
+padded with random bytes to the smallest sufficient multiple of a packet's
+length.
 
 The shared secret is the Blake2b-512 hash of the concatenation of:
 

@@ -35,12 +35,12 @@ fn x448(
   }
 }
 
-pub(super) type KemPacket = [u8; 4 * crate::PACKET_SIZE_USIZE];
+pub(super) type KemPacket = [u8; 2 * crate::PACKET_SIZE_USIZE];
 
 pub(super) struct Kem {
   transcript: Blake2b512,
   x448: x448::PrivateKey,
-  bike: bike::DecapsulationKey<bike::P192>,
+  bike: bike::DecapsulationKey<bike::Abpp128>,
 }
 
 impl Kem {
@@ -48,7 +48,7 @@ impl Kem {
     let (x448_private_key, x448_public_key) = x448(&mut rng);
     let mut bike_rng = RandCore10(rng);
     let (_seed, (bike_decapsulation_key, bike_encapsulation_key)) =
-      bike::DecapsulationKey::<bike::P192>::sample(&mut bike_rng);
+      bike::DecapsulationKey::<bike::Abpp128>::sample(&mut bike_rng);
 
     let mut key_exchange: KemPacket = [0u8; _];
     {
@@ -81,7 +81,7 @@ impl Kem {
     key_exchange: KemPacket,
   ) -> (SharedSecret, KemPacket) {
     let mut dialer_x448 = <minimal_ed448::Decaf448 as GroupEncoding>::Repr::default();
-    let mut bike = bike::EncapsulationKeyBytes::<bike::P192, true>::default();
+    let mut bike = bike::EncapsulationKeyBytes::<bike::Abpp128, true>::default();
     {
       let mut key_exchange = key_exchange.as_ref();
 
@@ -103,7 +103,7 @@ impl Kem {
 
     let (x448_private_key, x448_public_key) = x448(&mut rng);
     let x448 = x448::PublicKey::from_uniform_bytes_compact(dialer_x448) * &x448_private_key;
-    let bike = bike::EncapsulationKey::<bike::P192>::from_uniform_bytes(bike);
+    let bike = bike::EncapsulationKey::<bike::Abpp128>::from_uniform_bytes(bike);
     let mut bike_rng = RandCore10(rng);
     let (bike, bike_encapsulation) = bike.encapsulate(&mut bike_rng);
 
@@ -135,7 +135,7 @@ impl Kem {
   #[expect(clippy::large_types_passed_by_value)]
   pub(super) fn shared_secret(self, key_exchange: KemPacket) -> SharedSecret {
     let mut x448 = <minimal_ed448::Decaf448 as GroupEncoding>::Repr::default();
-    let mut bike = bike::EncapsulationBytes::<bike::P192, true>::default();
+    let mut bike = bike::EncapsulationBytes::<bike::Abpp128, true>::default();
     {
       let mut key_exchange = key_exchange.as_ref();
 
@@ -153,7 +153,7 @@ impl Kem {
     }
 
     let x448 = x448::PublicKey::from_uniform_bytes_compact(x448) * &self.x448;
-    let bike = bike::Encapsulation::<bike::P192>::from_uniform_bytes(&bike);
+    let bike = bike::Encapsulation::<bike::Abpp128>::from_uniform_bytes(&bike);
     let bike = self.bike.decapsulate(bike);
 
     Zeroizing::new(

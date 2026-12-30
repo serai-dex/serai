@@ -46,9 +46,16 @@ _the listener_ is actually preferable.
 
 ### What parameters are defined within this crate?
 
-Only the parameters submitted by the BIKE Team in the fourth round
-included,
-_despite how these parameters are known to not achieve the targeted security_.
+The parameters submitted by the BIKE Team in the fourth round are included,
+_despite how these parameters are known to not achieve the targeted security_
+along with the non-ephemeral parameters from
+[Efficient QC-MDPC Cryptosystems with Bounded Decoding Failure Rate](
+  https://eprint.iacr.org/2025/1043
+)
+by
+Alessandro Annechini, Alessandro Barenghi, Gerardo Pelosi, and Simone Perriello
+(ABPP). The ABPP parameters SHOULD be used.
+
 The crate's API does allow users to define their own parameter sets but no
 correctness or safety is promised for user-defined parameter sets, even if they
 are reasonably chosen and satisfy all documented requirements.
