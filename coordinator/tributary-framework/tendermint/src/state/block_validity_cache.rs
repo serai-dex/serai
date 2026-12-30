@@ -142,7 +142,14 @@ mod std {
                   cache.insert_entry(CacheValue { count: 0 });
                 }
                 // If this is temporally invalid, cache nothing, re-validate on the next instance
-                Err(InvalidBlock::Temporal) => {}
+                Err(InvalidBlock::Temporal) => match index {
+                  Entry::Vacant(_) => {}
+                  Entry::Occupied(index) => {
+                    // Because we aren't caching anything for this validator, ensure they aren't
+                    // indexed as caching something by removing their entry from the index
+                    index.remove_entry();
+                  }
+                },
                 /*
                   If this was fatally invalid, mark this proposer's index but do not populate any
                   cache value. A block proposed by one proposer may be fatally invalid only until
@@ -217,3 +224,102 @@ mod no_std {
 }
 #[cfg(not(feature = "std"))]
 pub(super) use no_std::*;
+
+#[test]
+fn cache_evict_with_temporal() {
+  use core::{
+    num::NonZero,
+    task::{Poll, Waker, Context},
+  };
+  use crate::{InvalidBlock, Block, Blockchain, SlashReasonFor, CommitFor};
+
+  let mut cache = BlockValidityCache::with_capacity(1);
+
+  #[derive(Clone)]
+  struct TestBlock(Result<(), InvalidBlock>);
+  impl Block for TestBlock {
+    type Hash = [u8; 1];
+    fn proposal_hash(&self) -> Self::Hash {
+      match self.0 {
+        Ok(()) => [0],
+        Err(InvalidBlock::Temporal) => [1],
+        Err(InvalidBlock::Fatal) => [2],
+      }
+    }
+    fn semantic_hash(&self) -> Self::Hash {
+      self.proposal_hash()
+    }
+  }
+
+  struct TestBlockchain;
+  impl Blockchain for TestBlockchain {
+    type Validator = u8;
+    type ValidatorSet = ::std::collections::HashMap<u8, NonZero<u16>>;
+    type SignatureScheme = crate::TestSignatureScheme;
+
+    type Genesis = [u8; 1];
+
+    type Block = TestBlock;
+
+    type BlockProposal = core::future::Ready<Self::Block>;
+
+    fn genesis(&self) -> &Self::Genesis {
+      unimplemented!()
+    }
+
+    fn validator_set(&self) -> &Self::ValidatorSet {
+      unimplemented!()
+    }
+    fn signature_scheme(&self) -> &Self::SignatureScheme {
+      unimplemented!()
+    }
+
+    type Validate = core::future::Ready<Result<(), InvalidBlock>>;
+    fn validate(&mut self, _proposer: Self::Validator, block: &Self::Block) -> Self::Validate {
+      core::future::ready(block.0)
+    }
+
+    fn add_block(
+      &mut self,
+      _block: Self::Block,
+      _commit: CommitFor<Self>,
+    ) -> impl Send + Future<Output = Self::BlockProposal> {
+      #[allow(clippy::async_yields_async)]
+      async {
+        unimplemented!()
+      }
+    }
+    fn missed_proposal(&self, _proposer: Self::Validator) {
+      unimplemented!()
+    }
+    fn slash(&mut self, _validator: Self::Validator, _slash_reason: SlashReasonFor<Self>) {
+      unimplemented!()
+    }
+  }
+
+  assert!(matches!(
+    core::pin::pin!(cache.validate_block(&mut TestBlockchain, 0u8, &TestBlock(Ok(()))))
+      .poll(&mut Context::from_waker(Waker::noop())),
+    Poll::Ready(Ok(()))
+  ));
+
+  assert!(matches!(
+    core::pin::pin!(cache.validate_block(
+      &mut TestBlockchain,
+      0u8,
+      &TestBlock(Err(InvalidBlock::Temporal))
+    ))
+    .poll(&mut Context::from_waker(Waker::noop())),
+    Poll::Ready(Err(InvalidBlock::Temporal))
+  ));
+
+  assert!(matches!(
+    core::pin::pin!(cache.validate_block(
+      &mut TestBlockchain,
+      0u8,
+      &TestBlock(Err(InvalidBlock::Temporal))
+    ))
+    .poll(&mut Context::from_waker(Waker::noop())),
+    Poll::Ready(Err(InvalidBlock::Temporal))
+  ));
+}
