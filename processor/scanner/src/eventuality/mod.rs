@@ -294,6 +294,12 @@ impl<
             let (key, stage) = keys_with_stages.pop().unwrap();
             // Unless this key is active, but not yet reporting
             if stage == LifetimeStage::ActiveYetNotReporting {
+              if keys_with_stages.is_empty() {
+                log::info!(
+                  "Using key in ActiveYetNotReporting stage since there are no other keys to use"
+                );
+                break key;
+              }
               continue;
             }
             break key;

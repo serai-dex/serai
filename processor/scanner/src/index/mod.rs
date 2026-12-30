@@ -8,6 +8,11 @@ use crate::ScannerFeed;
 mod db;
 use db::IndexDb;
 
+/// The latest finalized block, which is determined by this task.
+pub(crate) fn latest_finalized_block(getter: &impl Get) -> Option<u64> {
+  IndexDb::latest_finalized_block(getter)
+}
+
 /// Panics if an unindexed block's ID is requested.
 pub(crate) fn block_id(getter: &impl Get, block_number: u64) -> [u8; 32] {
   IndexDb::block_id(getter, block_number)
