@@ -36,6 +36,10 @@ notes = "Member of `patches/`, but explicitly tracked as if third-party"
 first-party = false
 notes = "Member of `patches/`, but explicitly tracked as if third-party"
 
+[policy.bike]
+audit-as-crates-io = false
+first-party = true
+
 [policy.bitcoin-serai]
 audit-as-crates-io = false
 first-party = true

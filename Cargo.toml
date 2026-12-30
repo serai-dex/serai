@@ -169,6 +169,9 @@ generalized-bulletproofs = { opt-level = 3 }
 generalized-bulletproofs-circuit-abstraction = { opt-level = 3 }
 generalized-bulletproofs-ec-gadgets = { opt-level = 3 }
 
+# BIKE
+bike = { opt-level = 3 }
+
 # revm also effectively requires being built with optimizations
 revm = { opt-level = 3 }
 revm-bytecode = { opt-level = 3 }
