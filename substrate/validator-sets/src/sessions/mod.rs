@@ -196,14 +196,16 @@ impl<Storage: SessionsStorage> Sessions for Storage {
 
     // Select validators by who has the most stake allocated
     let mut selected_validators = Vec::with_capacity(usize::from(KeySharesStruct::MAX_PER_SET / 2));
-    let mut total_key_shares = 0;
-    if let Some(allocation_per_key_share) = Storage::AllocationPerKeyShare::get(network) {
-      for (validator, amount) in Self::iter_allocations(network, allocation_per_key_share) {
-        let key_shares = KeySharesStruct::from_allocation(amount, allocation_per_key_share);
-        selected_validators.push((validator, key_shares));
-        total_key_shares += u16::from(key_shares);
-        if total_key_shares >= KeySharesStruct::MAX_PER_SET {
-          break;
+    {
+      let mut total_key_shares = 0;
+      if let Some(allocation_per_key_share) = Storage::AllocationPerKeyShare::get(network) {
+        for (validator, amount) in Self::iter_allocations(network, allocation_per_key_share) {
+          let key_shares = KeySharesStruct::from_allocation(amount, allocation_per_key_share);
+          selected_validators.push((validator, key_shares));
+          total_key_shares += u16::from(key_shares);
+          if total_key_shares >= KeySharesStruct::MAX_PER_SET {
+            break;
+          }
         }
       }
     }
@@ -213,6 +215,10 @@ impl<Storage: SessionsStorage> Sessions for Storage {
       let new_len = KeySharesStruct::amortize_excess(selected_validators.as_mut_slice());
       selected_validators.truncate(new_len);
     }
+    let mut total_key_shares = selected_validators
+      .iter()
+      .map(|(_validator, key_shares)| u16::from(*key_shares))
+      .sum::<u16>();
 
     if include_genesis_validators {
       let mut genesis_validators = Storage::GenesisValidators::get()
