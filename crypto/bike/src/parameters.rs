@@ -1,4 +1,4 @@
-use core::ops::{Add, Mul};
+use core::ops::Mul;
 
 use hybrid_array::{
   typenum::{U16, U32, U},
@@ -24,7 +24,7 @@ pub unsafe trait Parameters {
   ///
   /// This MAY not be minimal (i.e. not be the smallest value possible which satisfies the
   /// requirements). It MUST be at least `r.div_ceil(Limb::BITS)`.
-  type R_LIMBS: ArraySize + Add<U16, Output: ArraySize>;
+  type R_LIMBS: ArraySize;
 
   /// The parameter `w`, divided by `2`.
   ///

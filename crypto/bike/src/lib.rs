@@ -5,16 +5,16 @@
 #![expect(non_snake_case)] // Used for parity with the specification
 #![no_std]
 
-use core::ops::{Add, Mul};
+use core::ops::Mul;
 
 use rand_core::CryptoRng;
 use hybrid_array::{
-  typenum::{Unsigned, U0, U2, U16},
+  typenum::{Unsigned, U0, U2},
   Array,
 };
 use crypto_bigint::{
   zeroize::{Zeroize as _, ZeroizeOnDrop, Zeroizing},
-  ctutils::{Choice, CtOption, CtEq as _, CtSelect as _},
+  ctutils::{CtEq as _, CtSelect as _},
   Limb,
 };
 use shake::{
@@ -37,6 +37,9 @@ use L_K::{L, K};
 mod parameters;
 use parameters::RHO_BYTES;
 pub use parameters::{Parameters, P128, P192, P256};
+
+mod bytes;
+pub use bytes::{RingElementBytes as EncapsulationKeyBytes, EncapsulationBytes};
 
 /// $\mu$ from BIKE.
 ///
@@ -264,283 +267,6 @@ impl<P: Parameters> DecapsulationKey<P> {
 
     K::<RHO_BYTES>::hash(P::R, &mut m, &c_0, &c_1);
     m
-  }
-}
-
-/// An encoding of a ring element (such as an encapsulation key).
-pub struct RingElementBytes<P: Parameters, const INDISTINGUISHABLE: bool> {
-  limbs: Array<Limb, P::R_LIMBS>,
-}
-impl<P: Parameters, const INDISTINGUISHABLE: bool> RingElementBytes<P, INDISTINGUISHABLE> {
-  fn len() -> usize {
-    let bits = P::R - u16::from(INDISTINGUISHABLE);
-    usize::from(bits.div_ceil(8))
-  }
-}
-impl<P: Parameters, const INDISTINGUISHABLE: bool> Default
-  for RingElementBytes<P, INDISTINGUISHABLE>
-{
-  fn default() -> Self {
-    Self { limbs: Array::from_fn(|_| Limb::ZERO) }
-  }
-}
-impl<P: Parameters, const INDISTINGUISHABLE: bool> AsMut<[u8]>
-  for RingElementBytes<P, INDISTINGUISHABLE>
-{
-  fn as_mut(&mut self) -> &mut [u8] {
-    let limbs = self.limbs.as_mut_slice();
-    /*
-      SAFETY:
-      - The alignment of `u8` is `1`.
-      - The size of this is a function of `P::R`.
-      - `P::R_LIMBS` is bound to being sufficient to store `P::R` bits.
-      - `Parameters` is `unsafe` to implement.
-      - Any bit pattern is valid for either `[u8]` or `[Limb]`
-
-      This trick was learned from [`crypto_bigint::EncodedUint`].
-    */
-    #[expect(clippy::as_conversions)]
-    unsafe {
-      core::slice::from_raw_parts_mut(limbs.as_ptr() as *mut u8, Self::len())
-    }
-  }
-}
-impl<P: Parameters, const INDISTINGUISHABLE: bool> AsRef<[u8]>
-  for RingElementBytes<P, INDISTINGUISHABLE>
-{
-  fn as_ref(&self) -> &[u8] {
-    let limbs = self.limbs.as_slice();
-    // SAFETY: See `RingElementBytes as AsMut<[u8]>`
-    unsafe { core::slice::from_raw_parts(limbs.as_ptr().cast::<u8>(), Self::len()) }
-  }
-}
-
-impl<P: Parameters, const INDISTINGUISHABLE: bool> RingElementBytes<P, INDISTINGUISHABLE> {
-  fn from(ring_element: RingElement<P::R_LIMBS>) -> Self {
-    Self { limbs: ring_element.into_limbs() }
-  }
-
-  /// Convert these bytes to a ring element.
-  ///
-  /// This returns if the encoding was _canonical_ and the resulting ring element. A canonical ring
-  /// element is one who encoding has no bits after the `r`'th bit set and the expected parity.
-  /// Encodings which have bits after the `r`th bit set will have them cleared, and the `r`th bit
-  /// will be set as necessary to satisfy the parity.
-  fn to(self, expected_parity: Choice) -> (Choice, RingElement<P::R_LIMBS>) {
-    let r_limbs = u32::from(P::R).div_ceil(Limb::BITS);
-    #[expect(clippy::as_conversions)] // `(u16 / u32) <= u16::MAX`, `usize::from(u16::MAX)`
-    let r_limbs = r_limbs as usize;
-
-    let in_limb = u32::from(P::R) % Limb::BITS;
-
-    let RingElementBytes { mut limbs } = self;
-
-    let mut canonical = Choice::TRUE;
-    if in_limb != 0 {
-      let mask = (Limb::ONE << in_limb) - Limb::ONE;
-      let canonical_limb = limbs[r_limbs - 1] & mask;
-      canonical &= limbs[r_limbs - 1].ct_eq(&canonical_limb);
-      limbs[r_limbs - 1] = canonical_limb;
-    }
-    for limb in &mut limbs[r_limbs ..] {
-      canonical &= limb.is_zero();
-      *limb = Limb::ZERO;
-    }
-
-    let mut ring_element = RingElement::from_limbs(limbs);
-    let parity = Choice::from_u16_lsb(ring_element.hamming_weight());
-    let has_expected_parity = parity.ct_eq(&expected_parity);
-    canonical &= has_expected_parity;
-    ring_element.xor_i(P::R - 1, !has_expected_parity);
-
-    (canonical, ring_element)
-  }
-}
-
-impl<P: Parameters> EncapsulationKey<P> {
-  /// Encode an encapsulation key to bytes.
-  pub fn to_bytes(self) -> RingElementBytes<P, false> {
-    let Self(ring_element) = self;
-    RingElementBytes::from(ring_element)
-  }
-
-  /// Decode an encapsulation key from bytes.
-  pub fn from_bytes(bytes: RingElementBytes<P, false>) -> CtOption<Self> {
-    let (canonical, key) = bytes.to(Choice::TRUE);
-    CtOption::new(Self(key), canonical)
-  }
-
-  /// Encode an encapsulation key to bytes indistinguishable from random.
-  ///
-  /// This methodology was not specified in the BIKE specification. The methodology is as
-  /// documented at the crate's root.
-  ///
-  /// If an adversary obtains multiple encodings, they can distinguish if they encode the same
-  /// encapsulation key, distinguishing them from random bytes. This MUST only be used with
-  /// ephemeral (single-use) encapsulation keys.
-  pub fn to_uniform_bytes(self, mut rng: impl CryptoRng) -> RingElementBytes<P, true> {
-    let Self(ring_element) = self;
-    let mut result = RingElementBytes::from(ring_element);
-
-    // Fetch the number of bits of the _truncated_ polynomial set in the last byte
-    let in_last_byte = (P::R - 1) % 8;
-    if in_last_byte != 0 {
-      let result: &mut [u8] = result.as_mut();
-      let len = result.len();
-
-      // Set the bits in the last byte (past those in use) to random
-      #[expect(clippy::as_conversions, clippy::cast_possible_truncation)]
-      let rand = rng.next_u32() as u8;
-      result[len - 1] ^= rand << in_last_byte;
-    }
-
-    result
-  }
-
-  /// Decode an encapsulation key from bytes indistinguishable from random.
-  ///
-  /// This methodology was not specified in the BIKE specification. The methodology is as
-  /// documented at the crate's root.
-  pub fn from_uniform_bytes(bytes: RingElementBytes<P, true>) -> Self {
-    let (_canonical, key) = bytes.to(Choice::TRUE);
-    Self(key)
-  }
-}
-
-/// An encoding of an encapsulation.
-pub struct EncapsulationBytes<P: Parameters, const INDISTINGUISHABLE: bool> {
-  limbs: Array<Limb, <P::R_LIMBS as Add<U16>>::Output>,
-}
-impl<P: Parameters, const INDISTINGUISHABLE: bool> EncapsulationBytes<P, INDISTINGUISHABLE> {
-  fn len() -> usize {
-    RingElementBytes::<P, INDISTINGUISHABLE>::len() + <RHO_BYTES as Unsigned>::USIZE
-  }
-}
-impl<P: Parameters, const INDISTINGUISHABLE: bool> Default
-  for EncapsulationBytes<P, INDISTINGUISHABLE>
-{
-  fn default() -> Self {
-    Self { limbs: Array::from_fn(|_| Limb::ZERO) }
-  }
-}
-impl<P: Parameters, const INDISTINGUISHABLE: bool> AsMut<[u8]>
-  for EncapsulationBytes<P, INDISTINGUISHABLE>
-{
-  fn as_mut(&mut self) -> &mut [u8] {
-    let limbs = self.limbs.as_slice();
-    /*
-      SAFETY: This largely follows the reasoning present in `EncapsulationBytes as AsMut<[u8]>`.
-      The only distinction is that we add an extra `32` bytes, acquired from the extra `16` limbs.
-      This is safe so long as a limb is at least `2` bytes.
-    */
-    const {
-      assert!(Limb::BYTES >= 2);
-    }
-    #[expect(clippy::as_conversions)]
-    unsafe {
-      core::slice::from_raw_parts_mut(limbs.as_ptr() as *mut u8, Self::len())
-    }
-  }
-}
-impl<P: Parameters, const INDISTINGUISHABLE: bool> AsRef<[u8]>
-  for EncapsulationBytes<P, INDISTINGUISHABLE>
-{
-  fn as_ref(&self) -> &[u8] {
-    let limbs = self.limbs.as_slice();
-    // SAFETY: See `EncapsulationBytes as AsMut<[u8]>`
-    unsafe { core::slice::from_raw_parts(limbs.as_ptr().cast::<u8>(), Self::len()) }
-  }
-}
-
-impl<P: Parameters> Encapsulation<P> {
-  /// Encode an encapsulation to bytes.
-  pub fn to_bytes(self) -> EncapsulationBytes<P, false> {
-    let mut result = EncapsulationBytes {
-      limbs: Array::<Limb, <P::R_LIMBS as Add<U16>>::Output>::from_fn(|_| Limb::ZERO),
-    };
-
-    {
-      let result: &mut [u8] = result.as_mut();
-
-      let Self { c_0, c_1 } = self;
-      let c_0 = RingElementBytes::<P, false> { limbs: c_0.into_limbs() };
-      let c_0: &[u8] = c_0.as_ref();
-      result[.. c_0.len()].copy_from_slice(c_0);
-      result[c_0.len() .. (c_0.len() + c_1.len())].copy_from_slice(&c_1);
-    }
-
-    result
-  }
-
-  fn from_bytes_inner<const INDISTINGUISHABLE: bool>(
-    bytes: &EncapsulationBytes<P, INDISTINGUISHABLE>,
-  ) -> (Choice, Self) {
-    let bytes = bytes.as_ref();
-    let mut encapsulation_key_bytes = RingElementBytes::<P, INDISTINGUISHABLE>::default();
-    let mut c_1 = Array::<u8, RHO_BYTES>::default();
-    {
-      let encapsulation_key_bytes: &mut [u8] = encapsulation_key_bytes.as_mut();
-      encapsulation_key_bytes.copy_from_slice(&bytes[.. encapsulation_key_bytes.len()]);
-      c_1.copy_from_slice(
-        &bytes[encapsulation_key_bytes.len() ..
-          (encapsulation_key_bytes.len() + <RHO_BYTES as Unsigned>::USIZE)],
-      );
-    }
-    let (canonical, c_0) = encapsulation_key_bytes.to(Choice::from_u16_lsb(P::T));
-    (canonical, Self { c_0, c_1 })
-  }
-
-  /// Decode an encapsulation from bytes.
-  ///
-  /// This returns `None` if the key is invalid.
-  pub fn from_bytes(bytes: &EncapsulationBytes<P, false>) -> CtOption<Self> {
-    let (canonical, encapsulation) = Self::from_bytes_inner(bytes);
-    CtOption::new(encapsulation, canonical)
-  }
-
-  /// Encode an encapsulation to bytes indistinguishable from random.
-  ///
-  /// This methodology was not specified in the BIKE specification. The methodology is as
-  /// documented at the crate's root.
-  ///
-  /// If an adversary obtains multiple encodings, they can distinguish if they encode the same
-  /// encapsulation, distinguishing them from random bytes. This MUST only be used with ephemeral
-  /// (single-use) encapsulations.
-  pub fn to_uniform_bytes(self, mut rng: impl CryptoRng) -> EncapsulationBytes<P, true> {
-    let mut result = EncapsulationBytes {
-      limbs: Array::<Limb, <P::R_LIMBS as Add<U16>>::Output>::from_fn(|_| Limb::ZERO),
-    };
-
-    {
-      let result: &mut [u8] = result.as_mut();
-
-      let Self { c_0, c_1 } = self;
-      let c_0 = RingElementBytes::<P, true> { limbs: c_0.into_limbs() };
-      let c_0: &[u8] = c_0.as_ref();
-      result[.. c_0.len()].copy_from_slice(c_0);
-
-      // Fetch the number of bits of the _truncated_ polynomial set in the last byte
-      let in_last_byte = (P::R - 1) % 8;
-      if in_last_byte != 0 {
-        // Set the bits in the last byte (past those in use) to random
-        #[expect(clippy::as_conversions, clippy::cast_possible_truncation)]
-        let rand = rng.next_u32() as u8;
-        result[c_0.len() - 1] ^= rand << in_last_byte;
-      }
-
-      result[c_0.len() .. (c_0.len() + c_1.len())].copy_from_slice(&c_1);
-    }
-
-    result
-  }
-
-  /// Decode an encapsulation from bytes indistinguishable from random.
-  ///
-  /// This methodology was not specified in the BIKE specification. The methodology is as
-  /// documented at the crate's root.
-  pub fn from_uniform_bytes(bytes: &EncapsulationBytes<P, true>) -> Self {
-    let (_canonical, encapsulation) = Self::from_bytes_inner(bytes);
-    encapsulation
   }
 }
 

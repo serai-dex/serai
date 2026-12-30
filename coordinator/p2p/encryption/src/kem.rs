@@ -81,7 +81,7 @@ impl Kem {
     key_exchange: KemPacket,
   ) -> (SharedSecret, KemPacket) {
     let mut dialer_x448 = <minimal_ed448::Decaf448 as GroupEncoding>::Repr::default();
-    let mut bike = bike::RingElementBytes::<bike::P192, true>::default();
+    let mut bike = bike::EncapsulationKeyBytes::<bike::P192, true>::default();
     {
       let mut key_exchange = key_exchange.as_ref();
 
