@@ -53,7 +53,13 @@ impl primitives::Block for Block {
     scanner.register_subaddress(CHANGE_SUBADDRESS);
     scanner.register_subaddress(FORWARDED_SUBADDRESS);
     match scanner.scan(self.0.clone()) {
-      Ok(outputs) => outputs.not_additionally_locked().into_iter().map(Output).collect(),
+      Ok(outputs) => outputs
+        .not_additionally_locked()
+        .into_iter()
+        // The scanner always scans for the primary address, so filter it out here
+        .filter(|output| output.subaddress().is_some())
+        .map(Output)
+        .collect(),
       Err(ScanError::UnsupportedProtocol(version)) => {
         panic!("Monero unexpectedly hard-forked (version {version})")
       }
