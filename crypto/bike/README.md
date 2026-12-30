@@ -46,9 +46,28 @@ _the listener_ is actually preferable.
 
 ### What parameters are defined within this crate?
 
-Only the parameters submitted by the BIKE Team in the fourth round
-included,
+The parameters submitted by the BIKE Team in the fourth round are included,
 _despite how these parameters are known to not achieve the targeted security_.
+
+Following the modeling of
+[Efficient QC-MDPC Cryptosystems with Bounded Decoding Failure Rate](
+  https://eprint.iacr.org/2025/1043
+)
+by
+Alessandro Annechini, Alessandro Barenghi, Gerardo Pelosi, and Simone Perriello,
+[SLEEK: Sparse Quasi-Cyclic Codes with Closed-Form DFR Key Encapsulation](
+  https://eprint.iacr.org/2026/2512
+) by
+Alessandro Annechini, Alessandro Barenghi, Marco Gianvecchio, and Gerardo Pelosi
+presented a further optimized decoder and a variety of parameters with bounded
+decoder failure rates. From those, the following parameters are also included,
+
+- SLEEK-LT 128-2-128
+- SLEEK-LT 192-2-192
+- SLEEK-LT 256-2-256
+
+The SLEEK-LT parameters SHOULD be used.
+
 The crate's API does allow users to define their own parameter sets but no
 correctness or safety is promised for user-defined parameter sets, even if they
 are reasonably chosen and satisfy all documented requirements.

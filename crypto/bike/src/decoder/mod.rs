@@ -7,7 +7,9 @@ pub(crate) use ctr::popcnt;
 use ctr::ctr;
 
 mod threshold;
-use threshold::Threshold;
+pub(super) use threshold::{Threshold, SleekThreshold};
+
+use crate::parameters::Threshold as _;
 
 /// The "BFIter" function specified in section 2.3 of the BIKE specification.
 ///
@@ -17,7 +19,7 @@ fn bf_iter<P: Parameters>(
   H_transpose: &mut (RingElement<P::R_LIMBS>, RingElement<P::R_LIMBS>),
   e: &mut (RingElement<P::R_LIMBS>, RingElement<P::R_LIMBS>),
   s: &RingElement<P::R_LIMBS>,
-  threshold: &Threshold,
+  threshold: &P::Threshold,
 ) {
   for j in 0 .. (2 * u32::from(P::R)) {
     let (j, H_transpose, e) = if let Some(j) = j.checked_sub(u32::from(P::R)) {
@@ -52,7 +54,7 @@ pub(super) fn decode<P: Parameters>(
   let mut s_plus_e_H_transpose = s.clone();
   let mut i = 1;
   while {
-    let threshold = Threshold::new::<P>(s_plus_e_H_transpose.hamming_weight(), i, s_weight);
+    let threshold = P::Threshold::new(s_weight, s_plus_e_H_transpose.hamming_weight(), i);
     bf_iter::<P>(&mut H_transpose, &mut e, &s_plus_e_H_transpose, &threshold);
 
     i += 1;

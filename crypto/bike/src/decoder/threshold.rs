@@ -3,13 +3,13 @@ use crypto_bigint::{
   Limb, U128,
 };
 
-use super::Parameters;
+use crate::Parameters;
 
-/// A threshold to perform comparisons against.
-///
-/// Internally, this represents the threshold as a 128-bit unsigned numerator
-/// and denominator, allowing exact calculations in constant-time of non-integer thresholds.
-pub(super) struct Threshold {
+/// The `threshold` function defined in section 2.6 of the BIKE specification.
+//
+// Internally, this represents the threshold as a 128-bit unsigned numerator
+// and denominator, allowing exact calculations in constant-time of non-integer thresholds.
+pub struct Threshold {
   num: U128,
   denom: U128,
 }
@@ -29,9 +29,13 @@ impl Threshold {
 
     Threshold { num, denom }
   }
+}
 
-  /// The threshold function defined in section 2.6 of the BIKE specification.
-  pub(super) fn new<P: Parameters>(S: u16, i: u8, S_0: u16) -> Self {
+impl<P: Parameters + crate::parameters::ThresholdParameters> crate::parameters::Threshold<P>
+  for Threshold
+{
+  /// This MUST NOT be called with `i = 0`.
+  fn new(S_0: u16, S: u16, i: u8) -> Self {
     let f_t = |x| (U128::from(P::F_T_A_NUM) * U128::from(x)) + U128::from(P::F_T_B_NUM);
 
     let T_1 = |x| (f_t(x), U128::from(P::F_T_DENOM));
@@ -68,9 +72,30 @@ impl Threshold {
     Threshold::max(a, b)
   }
 
-  /// Check if the threshold is less than or equal to this value.
-  pub(super) fn lte(&self, x: u16) -> Choice {
+  fn lte(&self, x: u16) -> Choice {
     let x_norm = U128::from(Limb::from(x)) * self.denom;
     !self.num.ct_gt(&x_norm)
+  }
+}
+
+/// The `threshold` function specified by SLEEK.
+pub struct SleekThreshold<const ITER_ONE: u16, const ITER_TWO: u16, const ITER_THREE: u16> {
+  iter: u8,
+}
+impl<const ITER_ONE: u16, const ITER_TWO: u16, const ITER_THREE: u16, P: Parameters>
+  crate::parameters::Threshold<P> for SleekThreshold<ITER_ONE, ITER_TWO, ITER_THREE>
+{
+  /// This MUST NOT be called with $i \notin \{1, 2, 3\}$.
+  fn new(_S_0: u16, _S: u16, i: u8) -> Self {
+    Self { iter: i }
+  }
+  fn lte(&self, x: u16) -> Choice {
+    !(match self.iter {
+      1 => ITER_ONE,
+      2 => ITER_TWO,
+      3 => ITER_THREE,
+      _ => unreachable!("threshold(i \notin [1, 2, 3]) is invalid"),
+    })
+    .ct_gt(&x)
   }
 }

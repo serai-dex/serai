@@ -127,19 +127,19 @@ fn test() {
 
   use shake::{Update as _, ExtendableOutput as _, Shake256};
 
-  use crate::{Parameters, P192};
+  use crate::{Parameters, Bike192};
 
   let mut seed = [0; 32];
   rng.fill_bytes(&mut seed);
   let mut rng = Shake256::default().chain(seed).finalize_xof();
 
   for (reason, weight, length) in [
-    (SampleReason::Key, <P192 as Parameters>::W_DIV_2, u32::from(<P192 as Parameters>::R)),
-    (SampleReason::Error, <P192 as Parameters>::T, 2 * u32::from(<P192 as Parameters>::R)),
+    (SampleReason::Key, <Bike192 as Parameters>::W_DIV_2, u32::from(<Bike192 as Parameters>::R)),
+    (SampleReason::Error, <Bike192 as Parameters>::T, 2 * u32::from(<Bike192 as Parameters>::R)),
   ] {
     let result = constant_weight_words::<
-      <P192 as Parameters>::R_LIMBS,
-      <P192 as Parameters>::R_LIMBS,
+      <Bike192 as Parameters>::R_LIMBS,
+      <Bike192 as Parameters>::R_LIMBS,
     >(&mut rng, reason, weight, length);
     let mut result = result.0.concat(result.1);
 
