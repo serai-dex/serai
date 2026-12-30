@@ -1,6 +1,6 @@
 use hybrid_array::{ArraySize, Array};
 use crypto_bigint::{
-  ctutils::{Choice, CtEq as _, CtGt as _},
+  ctutils::{Choice, CtEq as _, CtGt as _, CtSelect as _},
   Word, Limb, Uint,
 };
 use shake::digest::XofReader;
@@ -78,26 +78,32 @@ pub(super) fn constant_weight_words<LIMBS: ArraySize>(
 
     // Set the bit at the selected position while determining if it was already set
     // (if it is already present in the list)
-    let mut bit = 0;
-    let mut already_set = Choice::FALSE;
-    for limb in &mut result {
-      for b in 0 .. Limb::BITS {
-        let this_pos = pos.ct_eq(&bit);
-        already_set |= this_pos & (((*limb) >> b) & Limb::ONE).lsb_to_choice();
-        *limb |= Limb(Word::from(this_pos.to_u8()) << b);
-        bit += 1;
+    let already_set = {
+      let limb_index = pos >> Limb::LOG2_BITS;
+      let bit_index = pos & const { (1 << Limb::LOG2_BITS) - 1 };
+      let bit = Limb::ONE.unbounded_shl(bit_index);
+
+      let mut already_set = Choice::FALSE;
+      let mut i = 0u32;
+      #[expect(clippy::explicit_counter_loop)]
+      for limb in &mut result {
+        let this_limb = i.ct_eq(&limb_index);
+
+        let bit_not_set_in_limb = ((*limb) & bit).ct_eq(&Limb::ZERO);
+        let bit_set_in_limb = !bit_not_set_in_limb;
+        already_set |= this_limb & bit_set_in_limb;
+
+        *limb |= <_>::ct_select(&Limb::ZERO, &bit, this_limb);
+
+        i += 1;
       }
-    }
+      already_set
+    };
 
     // If the bit was already set, set bit `i`
-    let mut bit = 0;
-    for limb in &mut result {
-      for b in 0 .. Limb::BITS {
-        let this_pos = i.ct_eq(&bit);
-        *limb |= Limb(Word::from((already_set & this_pos).to_u8()) << b);
-        bit += 1;
-      }
-    }
+    let limb = i / Limb::BITS;
+    let bit = i % Limb::BITS;
+    result[usize::try_from(limb).unwrap()] |= Limb(Word::from(already_set.to_u8()) << bit);
   }
 
   result
