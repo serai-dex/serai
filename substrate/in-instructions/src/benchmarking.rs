@@ -106,7 +106,7 @@ mod benchmarks {
 
     let mut signature = [0; 64];
     signature[63] = 1 << 7;
-    let signature = Signature::Ristretto(RistrettoSignature(signature));
+    let signature = SetSignature::Ristretto(RistrettoSignature(signature));
 
     let batch = SignedBatch { batch, signature };
 

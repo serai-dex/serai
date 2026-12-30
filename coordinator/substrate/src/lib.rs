@@ -14,7 +14,7 @@ use serai_client_serai::abi::{
     BitVec,
     network_id::ExternalNetworkId,
     validator_sets::{Session, ExternalValidatorSet, KeyShares, SlashReport},
-    crypto::{Signature, KeyPair},
+    crypto::{SetSignature, KeyPair},
     address::SeraiAddress,
     instructions::SignedBatch,
   },
@@ -212,7 +212,7 @@ impl Keys {
     set: ExternalValidatorSet,
     key_pair: KeyPair,
     signature_participants: BitVec<{ KeyShares::MAX_PER_SET_U64 }>,
-    signature: Signature,
+    signature: SetSignature,
   ) {
     // If we have a more recent pair of keys, don't write this historic one
     if let Some((existing_session, _)) = _public_db::Keys::get(txn, set.network) &&
@@ -263,7 +263,7 @@ impl SlashReports {
     txn: &mut (impl Send + DbTxn),
     set: ExternalValidatorSet,
     slash_report: SlashReport,
-    signature: Signature,
+    signature: SetSignature,
   ) {
     // If we have a more recent slash report, don't write this historic one
     if let Some((existing_session, _)) = _public_db::SlashReports::get(txn, set.network) &&

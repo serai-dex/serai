@@ -193,7 +193,7 @@ impl Transaction {
         contextualized_signature: ContextualizedSignature { explicit_context: _, signature },
       } => {
         // We explicitly don't commit to the signature, allowing improving their representation in
-        // the future (e.g. with half-aggregation of Schnorr signatures).
+        // the future (e.g. with recursive proofs).
         let signature_serialized_len = borsh::object_length(signature).unwrap();
         debug_assert_eq!(
           &serialization[(serialization.len() - signature_serialized_len) ..],
@@ -209,13 +209,13 @@ impl Transaction {
 #[expect(clippy::as_conversions, clippy::cast_possible_truncation)]
 #[test]
 fn serialize() {
-  use alloc::vec;
+  use alloc::{boxed::Box, vec};
   use rand_core::{RngCore as _, OsRng};
   use serai_primitives::{
     BlockHash,
     coin::Coin,
     balance::{Amount, Balance},
-    crypto::{RistrettoSignature, Signature},
+    crypto::{RistrettoSignature, UserKey, UserSignature},
     address::SeraiAddress,
     validator_sets::KeyShares,
   };
@@ -266,7 +266,15 @@ fn serialize() {
     OsRng.fill_bytes(&mut signer);
     let signer = SeraiAddress(signer);
 
-    let nonce = OsRng.next_u64() as u32;
+    let nonce = if (OsRng.next_u64() & 1) == 1 {
+      let mut key = ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa65>::default();
+      OsRng.fill_bytes(key.as_mut());
+      let key = UserKey::MlDsa65(key);
+
+      Nonce::Zero(Box::new(key))
+    } else {
+      Nonce::NonZero(OsRng.next_u64() as u32)
+    };
 
     let fee = {
       let coin = {
@@ -281,11 +289,14 @@ fn serialize() {
   };
 
   let contextualized_signature = {
-    let mut signature = [0; 64];
-    OsRng.fill_bytes(&mut signature);
-    let signature = Signature::Ristretto(RistrettoSignature(signature));
+    let mut signature = ml_dsa::EncodedSignature::<ml_dsa::MlDsa65>::default();
+    OsRng.fill_bytes(signature.as_mut());
+    let signature = UserSignature::MlDsa65(signature);
 
-    ContextualizedSignature { explicit_context: explicit_context.clone(), signature }
+    ContextualizedSignature {
+      explicit_context: explicit_context.clone(),
+      signature: Box::new(signature),
+    }
   };
 
   UnsignedCall::try_from(unsigned_call.clone()).unwrap();

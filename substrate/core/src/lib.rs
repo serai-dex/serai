@@ -40,7 +40,8 @@ pub mod pallet {
 
   use serai_abi::{
     primitives::{
-      BlockHash, address::SeraiAddress, merkle::IncrementalUnbalancedMerkleTree as Iumt,
+      BlockHash, address::SeraiAddress, crypto::UserKey,
+      merkle::IncrementalUnbalancedMerkleTree as Iumt,
     },
     TransactionContext,
   };
@@ -108,6 +109,11 @@ pub mod pallet {
   /// initialization.
   #[pallet::storage]
   type Timestamp<T: Config> = StorageValue<_, u64, ValueQuery>;
+
+  /// A mapping from an account to its key.
+  #[pallet::storage]
+  #[pallet::unbounded]
+  type UserKeys<T: Config> = StorageMap<_, Blake2_128Concat, SeraiAddress, UserKey, OptionQuery>;
 
   /// A mapping from an account to its next nonce.
   ///
@@ -268,6 +274,10 @@ pub mod pallet {
       Timestamp::<T>::get()
     }
 
+    fn key_for_address(address: &SeraiAddress) -> Option<UserKey> {
+      UserKeys::<T>::get(address)
+    }
+
     /// The next nonce for an account.
     fn next_nonce(signer: &SeraiAddress) -> u32 {
       NextNonce::<T>::get(signer)
@@ -288,6 +298,10 @@ pub mod pallet {
 
       TransactionEventsMerkle::<T>::new_expecting_none();
       Self::deposit_event(Event::Transaction);
+    }
+
+    fn save_key_for_address(key: &UserKey) {
+      UserKeys::<T>::insert(key.address(), key)
     }
 
     /// Consume the next nonce for an account.

@@ -69,7 +69,7 @@ use serai_abi::{
     BitVec,
     crypto::{
       EmbeddedEllipticCurveKeys as AuxiliaryKeysStruct,
-      SignedEmbeddedEllipticCurveKeys as SignedAuxiliaryKeys, ExternalKey, KeyPair, Signature,
+      SignedEmbeddedEllipticCurveKeys as SignedAuxiliaryKeys, ExternalKey, KeyPair, SetSignature,
     },
     address::SeraiAddress,
     network_id::{ExternalNetworkId, NetworkId},
@@ -597,7 +597,7 @@ mod pallet {
       network: ExternalNetworkId,
       key_pair: KeyPair,
       signature_participants: BitVec<{ KeySharesStruct::MAX_PER_SET_U64 }>,
-      signature: Signature,
+      signature: SetSignature,
     ) -> DispatchResult {
       ensure_none(origin)?;
 
@@ -634,7 +634,7 @@ mod pallet {
       origin: OriginFor<T>,
       set: ExternalValidatorSet,
       slashes: SlashReport,
-      signature: Signature,
+      signature: SetSignature,
     ) -> DispatchResult {
       ensure_none(origin)?;
 
@@ -786,7 +786,7 @@ mod pallet {
               }
             };
             match signature {
-              Signature::Ristretto(signature) => {
+              SetSignature::Ristretto(signature) => {
                 if !key.verify(&set.set_keys_message(key_pair), &signature.0.into()) {
                   Err(InvalidTransaction::BadProof)?;
                 }
@@ -810,7 +810,7 @@ mod pallet {
           }
 
           match signature {
-            Signature::Ristretto(signature) => {
+            SetSignature::Ristretto(signature) => {
               if !key.verify(&slashes.report_slashes_message(), &signature.0.into()) {
                 Err(InvalidTransaction::BadProof)?;
               }

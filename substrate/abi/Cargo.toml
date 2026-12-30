@@ -23,10 +23,13 @@ sp-core = { git = "https://github.com/serai-dex/patch-polkadot-sdk", default-fea
 
 scale = { package = "parity-scale-codec", version = "3", default-features = false, features = ["derive"], optional = true }
 sp-runtime = { git = "https://github.com/serai-dex/patch-polkadot-sdk", default-features = false, features = ["serde"], optional = true }
+sp-runtime-interface = { git = "https://github.com/serai-dex/patch-polkadot-sdk", default-features = false }
 frame-support = { git = "https://github.com/serai-dex/patch-polkadot-sdk", default-features = false, optional = true }
 frame-system = { git = "https://github.com/serai-dex/patch-polkadot-sdk", default-features = false, optional = true }
 
 serai-primitives = { path = "../primitives", version = "0.1", default-features = false }
+
+ml-dsa = { version = "0.1", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 rand_core = { version = "0.6", default-features = false, features = ["std"] }

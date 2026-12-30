@@ -5,7 +5,7 @@ use borsh::{io, BorshSerialize, BorshDeserialize};
 use sp_core::{ConstU32, bounded::BoundedVec};
 use serai_primitives::{
   BitVec,
-  crypto::{EmbeddedEllipticCurveKeys, SignedEmbeddedEllipticCurveKeys, KeyPair, Signature},
+  crypto::{EmbeddedEllipticCurveKeys, SignedEmbeddedEllipticCurveKeys, KeyPair, SetSignature},
   address::SeraiAddress,
   balance::Amount,
   network_id::*,
@@ -61,13 +61,7 @@ pub enum Slashes {
     /// The slashes they're reporting.
     slashes: SlashReport,
     /// The signature confirming the validity of this slash report.
-    ///
-    /// This is defined as a `Signature`. This may change in the future, as while `Signature` may
-    /// be the type used to sign transactions, this signature must support efficient proving by a
-    /// multi-party protocol. While currently, both concepts can be fulfilled by
-    /// `RistrettoSignature` (as versioned by `Signature`), in the future, potential upgrades may
-    /// diverge.
-    signature: Signature,
+    signature: SetSignature,
   },
 }
 
@@ -114,12 +108,12 @@ pub enum Call {
     signature_participants: BitVec<{ KeyShares::MAX_PER_SET_U64 }>,
     /// The signature confirming these keys are valid.
     ///
-    /// This is defined as a `Signature`. This may change in the future, as while `Signature` may
-    /// be the type used to sign transactions, this signature must support verification for a
-    /// non-interactive aggregate key of the participating validators. While currently, both
-    /// concepts can be fulfilled by `RistrettoSignature` (as versioned by `Signature`), in the
-    /// future, potential upgrades may diverge.
-    signature: Signature,
+    /// This is defined as a `SetSignature`. This may change in the future, as while `SetSignature`
+    /// may be the type used to sign batches and slash reports, this signature must support
+    /// verification for a non-interactive aggregate key of the participating validators.
+    /// While currently, both concepts can be fulfilled by `RistrettoSignature` (as versioned by
+    /// `SetSignature`), in the future, potential upgrades may diverge.
+    signature: SetSignature,
   },
   /// Report a validator set's slashes onto Serai.
   report_slashes(Slashes),
@@ -313,7 +307,7 @@ fn serialize_slashes() {
 
         let mut signature = [0; 64];
         OsRng.fill_bytes(&mut signature);
-        let signature = Signature::from(RistrettoSignature(signature));
+        let signature = SetSignature::from(RistrettoSignature(signature));
 
         let slashes = Slashes::ExternalNetwork { set, slashes, signature };
 

@@ -1,8 +1,14 @@
 use core::num::NonZero;
+use alloc::boxed::Box;
 
-use borsh::{BorshSerialize, BorshDeserialize};
+use borsh::{io, BorshSerialize, BorshDeserialize};
 
-use serai_primitives::{BlockHash, address::SeraiAddress, balance::Balance, crypto::Signature};
+use serai_primitives::{
+  BlockHash,
+  address::SeraiAddress,
+  balance::Balance,
+  crypto::{UserKey, UserSignature},
+};
 
 /// Part of the context used to sign with, from the protocol.
 #[derive(Clone, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
@@ -11,6 +17,43 @@ pub struct ImplicitContext {
   pub genesis_block_hash: BlockHash,
   /// The ID of the current protocol.
   pub protocol_id: [u8; 32],
+}
+
+/// The transaction's nonce.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Nonce {
+  /// Zero, the account's first nonce.
+  ///
+  /// This is followed by tke key for the account.
+  Zero(Box<UserKey>),
+  /// Non-zero, a nonce after the account's first nonce.
+  NonZero(u32),
+}
+
+impl BorshSerialize for Nonce {
+  fn serialize<W: io::Write>(&self, writer: &mut W) -> io::Result<()> {
+    match self {
+      Nonce::Zero(key) => {
+        0u32.serialize(writer)?;
+        key.serialize(writer)
+      }
+      Nonce::NonZero(nonce) => {
+        let nonce: &u32 = nonce;
+        nonce.serialize(writer)
+      }
+    }
+  }
+}
+
+impl BorshDeserialize for Nonce {
+  fn deserialize_reader<R: io::Read>(reader: &mut R) -> io::Result<Self> {
+    let nonce = u32::deserialize_reader(reader)?;
+    if nonce == 0 {
+      let key = UserKey::deserialize_reader(reader)?;
+      return Ok(Nonce::Zero(Box::new(key)));
+    }
+    Ok(Nonce::NonZero(nonce))
+  }
 }
 
 /// Part of the context used to sign with, specified within the transaction itself.
@@ -30,7 +73,7 @@ pub struct ExplicitContext {
   pub signer: SeraiAddress,
 
   /// The signer's nonce.
-  pub nonce: u32,
+  pub nonce: Nonce,
 
   /// The fee paid to the network for inclusion.
   ///
@@ -44,7 +87,7 @@ pub struct ContextualizedSignature {
   /// The explicit context.
   pub explicit_context: ExplicitContext,
   /// The signature.
-  pub signature: Signature,
+  pub signature: Box<UserSignature>,
 }
 
 #[expect(clippy::as_conversions, clippy::cast_possible_truncation)]
@@ -52,7 +95,7 @@ pub struct ContextualizedSignature {
 fn serialize() {
   use alloc::vec::Vec;
   use rand_core::{RngCore as _, OsRng};
-  use serai_primitives::{coin::Coin, balance::Amount, crypto::RistrettoSignature};
+  use serai_primitives::{coin::Coin, balance::Amount};
 
   for _ in 0 .. 100 {
     let mut genesis_block_hash = [0; 32];
@@ -88,7 +131,15 @@ fn serialize() {
     OsRng.fill_bytes(&mut signer);
     let signer = SeraiAddress(signer);
 
-    let nonce = OsRng.next_u64() as u32;
+    let nonce = if (OsRng.next_u64() & 1) == 1 {
+      let mut key = ml_dsa::EncodedVerifyingKey::<ml_dsa::MlDsa65>::default();
+      OsRng.fill_bytes(key.as_mut());
+      let key = UserKey::MlDsa65(key);
+
+      Nonce::Zero(Box::new(key))
+    } else {
+      Nonce::NonZero(OsRng.next_u64() as u32)
+    };
 
     let fee = {
       let coin = {
@@ -106,11 +157,12 @@ fn serialize() {
       context
     );
 
-    let mut signature = [0; 64];
-    OsRng.fill_bytes(&mut signature);
-    let signature = Signature::Ristretto(RistrettoSignature(signature));
+    let mut signature = ml_dsa::EncodedSignature::<ml_dsa::MlDsa65>::default();
+    OsRng.fill_bytes(signature.as_mut());
+    let signature = UserSignature::MlDsa65(signature);
 
-    let signature = ContextualizedSignature { explicit_context: context, signature };
+    let signature =
+      ContextualizedSignature { explicit_context: context, signature: Box::new(signature) };
     assert_eq!(
       ContextualizedSignature::deserialize_reader(
         &mut borsh::to_vec(&signature).unwrap().as_slice()

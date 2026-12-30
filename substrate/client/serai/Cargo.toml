@@ -29,6 +29,8 @@ sp-crypto-hashing = { git = "https://github.com/serai-dex/patch-polkadot-sdk", d
 sp-core = { git = "https://github.com/serai-dex/patch-polkadot-sdk", default-features = false }
 serai-abi = { path = "../../abi", version = "0.1", default-features = false, features = ["std"] }
 
+ml-dsa = { version = "0.1", default-features = false, features = ["alloc"] }
+
 [dev-dependencies]
 zeroize = "1.5"
 rand_core = "0.6"

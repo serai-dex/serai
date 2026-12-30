@@ -1,4 +1,4 @@
-use borsh::{BorshSerialize, BorshDeserialize};
+use borsh::{io, BorshSerialize, BorshDeserialize};
 
 mod external_key;
 pub use external_key::*;
@@ -7,6 +7,8 @@ pub use embedded_elliptic_curve_keys::*;
 
 pub use sp_core::crypto::{KeyTypeId, key_types};
 use sp_core::crypto::DeriveJunction;
+
+use crate::address::SeraiAddress;
 
 /// A Ristretto public key.
 ///
@@ -69,31 +71,31 @@ impl scale::EncodeLike<sp_core::sr25519::Signature> for RistrettoSignature {}
 #[cfg(feature = "scale")]
 impl scale::EncodeLike<RistrettoSignature> for sp_core::sr25519::Signature {}
 
-/// A general-purpose signature within the Serai protocol.
+/// A general-purpose signature for a validator set within the Serai protocol.
 ///
 /// This is variadic in order to support distinct signature algorithms in the future without
 /// having to break the wire format.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
-pub enum Signature {
+pub enum SetSignature {
   /// A Ristretto (sr25519) signature.
   Ristretto(RistrettoSignature),
 }
 #[cfg(feature = "scale")]
-crate::borsh_as_scale!(Signature);
+crate::borsh_as_scale!(SetSignature);
 
-impl From<schnorrkel::Signature> for Signature {
+impl From<schnorrkel::Signature> for SetSignature {
   fn from(signature: schnorrkel::Signature) -> Self {
     Self::Ristretto(signature.into())
   }
 }
 
-impl From<sp_core::sr25519::Signature> for Signature {
+impl From<sp_core::sr25519::Signature> for SetSignature {
   fn from(signature: sp_core::sr25519::Signature) -> Self {
     Self::Ristretto(signature.into())
   }
 }
 
-impl From<RistrettoSignature> for Signature {
+impl From<RistrettoSignature> for SetSignature {
   fn from(signature: RistrettoSignature) -> Self {
     Self::Ristretto(signature)
   }
@@ -144,6 +146,118 @@ pub fn subkey<K: sealed::Derive>(key: &K, key_type: KeyTypeId) -> K {
   key.derive(core::iter::once(DeriveJunction::Soft(derivation))).unwrap()
 }
 
+fn borsh_serialize_fixed_as_ref<W: io::Write, T: AsRef<[u8]>>(
+  value: &T,
+  writer: &mut W,
+) -> Result<(), io::Error> {
+  writer.write_all(value.as_ref())
+}
+
+fn borsh_deserialize_fixed_as_mut<R: io::Read, T: Default + AsMut<[u8]>>(
+  reader: &mut R,
+) -> Result<T, io::Error> {
+  let mut result = T::default();
+  reader.read_exact(result.as_mut())?;
+  Ok(result)
+}
+
+/// A general-purpose key for a user within the Serai protocol.
+///
+/// This is variadic in order to support distinct signature algorithms in the future without
+/// having to break the wire format.
+#[derive(Clone, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
+pub enum UserKey {
+  /// A ML-DSA 65 key.
+  MlDsa65(
+    #[borsh(
+      serialize_with = "borsh_serialize_fixed_as_ref",
+      deserialize_with = "borsh_deserialize_fixed_as_mut"
+    )]
+    ml_dsa::EncodedVerifyingKey<ml_dsa::MlDsa65>,
+  ),
+}
+#[cfg(feature = "scale")]
+crate::borsh_as_scale!(UserKey);
+
+impl From<ml_dsa::EncodedVerifyingKey<ml_dsa::MlDsa65>> for UserKey {
+  fn from(signature: ml_dsa::EncodedVerifyingKey<ml_dsa::MlDsa65>) -> Self {
+    UserKey::MlDsa65(signature)
+  }
+}
+
+/// A general-purpose signature for a user within the Serai protocol.
+///
+/// This is variadic in order to support distinct signature algorithms in the future without
+/// having to break the wire format.
+#[derive(Clone, PartialEq, Eq, Debug, BorshSerialize, BorshDeserialize)]
+pub enum UserSignature {
+  /// A ML-DSA 65 signature.
+  MlDsa65(
+    #[borsh(
+      serialize_with = "borsh_serialize_fixed_as_ref",
+      deserialize_with = "borsh_deserialize_fixed_as_mut"
+    )]
+    ml_dsa::EncodedSignature<ml_dsa::MlDsa65>,
+  ),
+}
+#[cfg(feature = "scale")]
+crate::borsh_as_scale!(UserSignature);
+
+impl From<ml_dsa::EncodedSignature<ml_dsa::MlDsa65>> for UserSignature {
+  fn from(signature: ml_dsa::EncodedSignature<ml_dsa::MlDsa65>) -> Self {
+    UserSignature::MlDsa65(signature)
+  }
+}
+
+/// An error with a user's cryptography.
+pub enum UserError {
+  /// The signer was invalid.
+  InvalidSigner,
+  /// The signature was invalid.
+  InvalidSignature,
+}
+
+impl UserKey {
+  /// The address for this key.
+  pub fn address(&self) -> SeraiAddress {
+    // TODO: Don't allocate
+    SeraiAddress(sp_crypto_hashing::blake2_256(&borsh::to_vec(self).unwrap()))
+  }
+
+  /// Verify this key corresponds to this address, and the signature was valid.
+  pub fn verify(
+    &self,
+    address: &SeraiAddress,
+    message: &[u8],
+    signature: &UserSignature,
+  ) -> Result<(), UserError> {
+    if self.address() != *address {
+      Err(UserError::InvalidSigner)?;
+    }
+
+    match self {
+      #[expect(unreachable_patterns)]
+      Self::MlDsa65(key) => match signature {
+        UserSignature::MlDsa65(signature) => {
+          use ml_dsa::Verifier as _;
+
+          let key = ml_dsa::VerifyingKey::<ml_dsa::MlDsa65>::decode(key);
+          let Some(signature) = ml_dsa::Signature::decode(signature) else {
+            Err(UserError::InvalidSignature)?
+          };
+          match key.verify(message, &signature) {
+            Ok(()) => {}
+            Err(_) => Err(UserError::InvalidSignature)?,
+          }
+        }
+        _ => Err(UserError::InvalidSignature)?,
+      },
+    }
+
+    Ok(())
+  }
+}
+
 #[test]
 fn public() {
   use rand_core::{RngCore as _, OsRng};
@@ -168,7 +282,7 @@ fn public() {
 }
 
 #[test]
-fn signature() {
+fn set_signature() {
   use rand_core::{RngCore as _, OsRng};
 
   let mut signature = [0; 64];
@@ -193,9 +307,9 @@ fn signature() {
   }
 
   {
-    let signature = Signature::Ristretto(signature);
+    let signature = SetSignature::Ristretto(signature);
     assert_eq!(
-      Signature::deserialize_reader(&mut borsh::to_vec(&signature).unwrap().as_slice()).unwrap(),
+      SetSignature::deserialize_reader(&mut borsh::to_vec(&signature).unwrap().as_slice()).unwrap(),
       signature
     );
 
@@ -203,7 +317,7 @@ fn signature() {
     {
       use scale::{Encode as _, DecodeAll as _};
       assert_eq!(borsh::to_vec(&signature).unwrap(), signature.encode());
-      assert_eq!(Signature::decode_all(&mut signature.encode().as_slice()).unwrap(), signature);
+      assert_eq!(SetSignature::decode_all(&mut signature.encode().as_slice()).unwrap(), signature);
     }
   }
 }

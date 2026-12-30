@@ -6,16 +6,18 @@ use alloc::vec;
 use scale::{Encode, Decode};
 use sp_runtime::{
   transaction_validity::*,
-  traits::{
-    Verify as _, ExtrinsicLike, ExtrinsicCall, Dispatchable, ValidateUnsigned, Checkable, Applyable,
-  },
+  traits::{ExtrinsicLike, ExtrinsicCall, Dispatchable, ValidateUnsigned, Checkable, Applyable},
   Weight,
 };
 use frame_support::dispatch::{DispatchClass, Pays, DispatchInfo, GetDispatchInfo, PostDispatchInfo};
 use frame_system::RawOrigin;
 
 use serai_primitives::{
-  BlockHash, address::SeraiAddress, coin::Coin, balance::Balance, crypto::Signature,
+  BlockHash,
+  address::SeraiAddress,
+  coin::Coin,
+  balance::Balance,
+  crypto::{UserKey, UserSignature},
 };
 
 use super::*;
@@ -71,11 +73,17 @@ pub trait TransactionContext: Send + Sync {
   fn block_is_present_in_blockchain(hash: &BlockHash) -> bool;
   /// The time embedded into the current block.
   fn current_time() -> u64;
+  /// The key for an address.
+  fn key_for_address(address: &SeraiAddress) -> Option<UserKey>;
   /// Get the next nonce for an account.
   fn next_nonce(signer: &SeraiAddress) -> u32;
 
   /// Begin execution of a transaction.
   fn start_transaction(len: usize);
+  /// Save the key for an address.
+  ///
+  /// This MUST NOT be called if the key's address's next nonce isn't `0`.
+  fn save_key_for_address(key: &UserKey);
   /// Consume the next nonce for an account.
   ///
   /// This MUST NOT be called if the next nonce is `u32::MAX`. The function MAY panic in that case.
@@ -130,6 +138,31 @@ impl<Context: TransactionContext, FeeContext: TransactionFeeContext> GetDispatch
   }
 }
 
+const VERIFY_OK: u8 = 0x7f;
+const VERIFY_INVALID_SIGNER: u8 = 0x7e;
+const VERIFY_INVALID_SIGNATURE: u8 = 0x7d;
+
+/// Host functions for the Serai Substrate node.
+#[sp_runtime_interface::runtime_interface]
+pub trait SeraiHostFunctions {
+  /// Verify a signature for an `(address, key, message)` triple.
+  fn verify(
+    address: sp_runtime_interface::pass_by::PassFatPointerAndDecode<SeraiAddress>,
+    key: sp_runtime_interface::pass_by::PassFatPointerAndDecode<UserKey>,
+    message: sp_runtime_interface::pass_by::PassFatPointerAndRead<&[u8]>,
+    signature: sp_runtime_interface::pass_by::PassFatPointerAndDecode<UserSignature>,
+  ) -> u8 {
+    use serai_primitives::crypto::UserError;
+    match key.verify(&address, message, &signature) {
+      Ok(()) => VERIFY_OK,
+      Err(UserError::InvalidSigner) => VERIFY_INVALID_SIGNER,
+      Err(UserError::InvalidSignature) => VERIFY_INVALID_SIGNATURE,
+    }
+  }
+}
+#[cfg(not(substrate_runtime))]
+pub use serai_host_functions::HostFunctions as SeraiHostFunctions;
+
 // Next, we implement all of the `trait`s necessary for `frame_executive`.
 impl<Context: TransactionContext, FeeContext: TransactionFeeContext>
   Checkable<PhantomData<(Context, FeeContext)>> for Transaction
@@ -146,18 +179,26 @@ impl<Context: TransactionContext, FeeContext: TransactionFeeContext>
         calls,
         contextualized_signature: ContextualizedSignature { explicit_context, signature },
       } => {
-        match signature {
-          Signature::Ristretto(signature) => {
-            // We interpret the address directly as a Ristretto group element
-            let verification_key = sp_core::sr25519::Public::from(explicit_context.signer);
-            if !sp_core::sr25519::Signature::from(*signature).verify(
-              Transaction::signature_message(&Context::implicit_context(), calls, explicit_context)
-                .as_slice(),
-              &verification_key,
-            ) {
-              Err(InvalidTransaction::BadProof)?;
-            }
-          }
+        let mut fetched_key = None;
+        let key = match &explicit_context.nonce {
+          Nonce::Zero(key) => &**key,
+          Nonce::NonZero(_) => match Context::key_for_address(&explicit_context.signer) {
+            Some(key) => fetched_key.insert(key),
+            None => Err(InvalidTransaction::Future)?,
+          },
+        };
+
+        match serai_host_functions::verify(
+          explicit_context.signer,
+          key.clone(),
+          Transaction::signature_message(&Context::implicit_context(), calls, explicit_context)
+            .as_slice(),
+          (**signature).clone(),
+        ) {
+          VERIFY_OK => {}
+          VERIFY_INVALID_SIGNER => Err(InvalidTransaction::BadSigner)?,
+          VERIFY_INVALID_SIGNATURE => Err(InvalidTransaction::BadProof)?,
+          _ => unreachable!("invalid result from `SeraiHostFunctions::verify`"),
         }
       }
     }
@@ -207,6 +248,10 @@ impl<Context: TransactionContext, FeeContext: TransactionFeeContext>
           Err(TransactionValidityError::Invalid(InvalidTransaction::Stale))?;
         }
 
+        let nonce = match nonce {
+          Nonce::Zero(_) => 0,
+          Nonce::NonZero(nonce) => *nonce,
+        };
         let tag_for_nonce = |nonce| borsh::to_vec(&(signer, nonce)).unwrap();
         let mut requires = vec![];
         {
@@ -223,10 +268,10 @@ impl<Context: TransactionContext, FeeContext: TransactionFeeContext>
             core::cmp::Ordering::Equal => {}
             // Because this is greater than the on-chain nonce, add a requirement of the prior
             // nonce
-            core::cmp::Ordering::Greater => requires.push(tag_for_nonce(*nonce - 1)),
+            core::cmp::Ordering::Greater => requires.push(tag_for_nonce(nonce - 1)),
           }
         }
-        let provides = vec![tag_for_nonce(*nonce)];
+        let provides = vec![tag_for_nonce(nonce)];
 
         Ok(ValidTransaction {
           priority: mempool_priority_if_signed,
@@ -328,8 +373,14 @@ impl<Context: TransactionContext, FeeContext: TransactionFeeContext> Applyable
       Transaction::Signed {
         calls,
         contextualized_signature:
-          ContextualizedSignature { explicit_context: ExplicitContext { signer, fee, .. }, .. },
+          ContextualizedSignature {
+            explicit_context: ExplicitContext { signer, nonce, fee, .. }, ..
+          },
       } => {
+        match nonce {
+          Nonce::Zero(key) => Context::save_key_for_address(&key),
+          Nonce::NonZero(_nonce) => {}
+        }
         // Consume the signer's next nonce
         Context::consume_next_nonce(&signer);
         // Pay the fee

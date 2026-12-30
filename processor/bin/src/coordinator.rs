@@ -4,7 +4,7 @@ use std::sync::{LazyLock, Arc, Mutex};
 use tokio::sync::mpsc;
 
 use serai_primitives::{
-  crypto::Signature,
+  crypto::SetSignature,
   validator_sets::{Session, SlashReport},
   instructions::SignedBatch,
 };
@@ -208,7 +208,7 @@ impl signers::Coordinator for CoordinatorSend {
     &mut self,
     session: Session,
     slash_report: SlashReport,
-    signature: Signature,
+    signature: SetSignature,
   ) -> impl Send + Future<Output = Result<(), Self::EphemeralError>> {
     async move {
       self.send_internal(&messages::ProcessorMessage::Coordinator(

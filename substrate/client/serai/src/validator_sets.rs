@@ -5,7 +5,7 @@ use borsh::BorshDeserialize as _;
 pub use serai_abi::{
   primitives::{
     BitVec,
-    crypto::{Signature, KeyPair, EmbeddedEllipticCurveKeys},
+    crypto::{SetSignature, KeyPair, EmbeddedEllipticCurveKeys},
     network_id::{ExternalNetworkId, NetworkId},
     validator_sets::{Session, ExternalValidatorSet, KeyShares, SlashReport},
     balance::Amount,
@@ -85,7 +85,7 @@ impl ValidatorSets {
     network: ExternalNetworkId,
     key_pair: KeyPair,
     signature_participants: BitVec<{ KeyShares::MAX_PER_SET_U64 }>,
-    signature: Signature,
+    signature: SetSignature,
   ) -> Transaction {
     Transaction::Unsigned {
       call: UnsignedCall::try_from(serai_abi::Call::from(Call::set_keys {
@@ -102,7 +102,7 @@ impl ValidatorSets {
   pub fn report_slashes(
     set: ExternalValidatorSet,
     slashes: SlashReport,
-    signature: Signature,
+    signature: SetSignature,
   ) -> Transaction {
     Transaction::Unsigned {
       call: UnsignedCall::try_from(serai_abi::Call::from(Call::report_slashes(

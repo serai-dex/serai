@@ -3,7 +3,7 @@ use alloc::{vec, vec::Vec};
 use borsh::{io, BorshSerialize, BorshDeserialize};
 
 use crate::{
-  BlockHash, crypto::Signature, network_id::ExternalNetworkId,
+  BlockHash, crypto::SetSignature, network_id::ExternalNetworkId,
   instructions::InInstructionWithBalance,
 };
 
@@ -172,12 +172,7 @@ pub struct SignedBatch {
   /// The signed batch.
   pub batch: Batch,
   /// The signature.
-  ///
-  /// This is defined as a `Signature`. This may change in the future, as while `Signature` may be
-  /// the type used to sign transactions, this signature must support efficient proving by a
-  /// multi-party protocol. While currently, both concepts can be fulfilled by `RistrettoSignature`
-  /// (as versioned by `Signature`), in the future, potential upgrades may diverge.
-  pub signature: Signature,
+  pub signature: SetSignature,
 }
 #[cfg(feature = "scale")]
 crate::borsh_as_scale!(SignedBatch);
@@ -287,7 +282,7 @@ fn batch() {
 
       let mut signature = [0; 64];
       OsRng.fill_bytes(&mut signature);
-      let signature = Signature::Ristretto(RistrettoSignature(signature));
+      let signature = SetSignature::Ristretto(RistrettoSignature(signature));
 
       let signed_batch = SignedBatch { batch: batch.clone(), signature };
       assert_eq!(

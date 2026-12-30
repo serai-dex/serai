@@ -83,7 +83,7 @@ mod benchmarks {
     let signature_participants =
       serai_abi::primitives::BitVec::try_from(signature_participants).unwrap();
     #[rustfmt::skip]
-    let signature = Signature::Ristretto(RistrettoSignature([
+    let signature = SetSignature::Ristretto(RistrettoSignature([
        22, 229,  73, 123, 219, 237, 210, 158,  37,  63, 122, 198,  74, 204, 155,  77,
       160, 109, 217,  66, 127, 239, 214, 254,  85, 186, 173,  72, 124,  39,  89, 119,
         0,   9, 133,  37,  44,  43, 103, 202, 130, 241,  99, 162, 150,  58,  72,  10,
@@ -244,7 +244,7 @@ mod benchmarks {
       SlashReport(vec![Slash::Fatal; usize::from(KeyShares::MAX_PER_SET)].try_into().unwrap());
     let mut signature = [0; 64];
     signature[63] = 1 << 7;
-    let signature = Signature::Ristretto(RistrettoSignature(signature));
+    let signature = SetSignature::Ristretto(RistrettoSignature(signature));
 
     // We benchmark both the non-trivial `ValidateUnsigned::pre_dispatch` _and_ the execution
     #[block]

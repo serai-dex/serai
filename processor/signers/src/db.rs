@@ -1,5 +1,5 @@
 use serai_primitives::{
-  crypto::Signature,
+  crypto::SetSignature,
   validator_sets::{Session, SlashReport as SlashReportStruct},
 };
 
@@ -23,7 +23,7 @@ serai_db::channel! {
     Cosign: (session: Session) -> SignedCosign,
 
     SlashReport: (session: Session) -> SlashReportStruct,
-    SignedSlashReport: (session: Session) -> (SlashReportStruct, Signature),
+    SignedSlashReport: (session: Session) -> (SlashReportStruct, SetSignature),
 
     /*
       TODO: Most of these are pointless? We drop all active signing sessions on reboot. It's

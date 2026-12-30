@@ -3,8 +3,10 @@
 #![deny(missing_docs)]
 #![allow(clippy::std_instead_of_alloc, clippy::std_instead_of_core)]
 
-use core::{future::Future, num::NonZero};
-use std::{sync::Arc, io::Read as _};
+use core::num::NonZero;
+extern crate alloc;
+use alloc::{boxed::Box, sync::Arc};
+use std::io::Read as _;
 
 use thiserror::Error;
 use core_json_traits::{JsonDeserialize, JsonStructure as _};
@@ -13,11 +15,9 @@ use simple_request::{hyper, TokioClient};
 
 use borsh::BorshDeserialize as _;
 
-use sp_core::{sr25519::Pair, Pair as _};
-
 pub use serai_abi as abi;
 use abi::{
-  ContextualizedSignature, ExplicitContext, ImplicitContext, SignedCalls,
+  Nonce, ExplicitContext, ImplicitContext, ContextualizedSignature, SignedCalls,
   primitives::{
     BlockHash,
     balance::Balance,
@@ -25,6 +25,7 @@ use abi::{
     validator_sets::P2pValidator,
     coin::{Coin, ExternalCoin},
     address::SeraiAddress,
+    crypto::{UserKey, UserSignature},
   },
   Transaction, Block, Event,
 };
@@ -283,34 +284,38 @@ impl Serai {
   }
 
   /// Create a signed serai transaction for `calls`.
-  pub async fn sign_tx(
+  pub async fn sign_transaction(
     &self,
-    pair: &Pair,
+    private_key: &ml_dsa::SigningKey<ml_dsa::MlDsa65>,
     calls: SignedCalls,
     include_by: Option<NonZero<u64>>,
     historic_block: BlockHash,
     nonce: u32,
     fee: Balance,
   ) -> Result<Transaction, RpcError> {
+    let user_key = {
+      let verifying_key: &ml_dsa::VerifyingKey<_> = private_key.as_ref();
+      UserKey::MlDsa65(verifying_key.encode())
+    };
     let explicit_context = ExplicitContext {
-      signer: SeraiAddress::from(pair.public()),
+      signer: user_key.address(),
+      nonce: if nonce == 0 { Nonce::Zero(Box::new(user_key)) } else { Nonce::NonZero(nonce) },
+      fee,
       historic_block,
       include_by,
-      nonce,
-      fee,
     };
 
-    let signature = pair.sign(&Transaction::signature_message(
-      &self.implicit_context().await?,
-      &calls,
-      &explicit_context,
-    ));
+    use ml_dsa::Signer as _;
+    let signature = private_key.sign(
+      Transaction::signature_message(&self.implicit_context().await?, &calls, &explicit_context)
+        .as_slice(),
+    );
 
     Ok(Transaction::Signed {
       calls,
       contextualized_signature: ContextualizedSignature {
         explicit_context,
-        signature: signature.into(),
+        signature: Box::new(UserSignature::MlDsa65(signature.encode())),
       },
     })
   }

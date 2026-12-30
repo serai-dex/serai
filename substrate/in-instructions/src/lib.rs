@@ -26,7 +26,7 @@ mod pallet {
   use frame_system::pallet_prelude::*;
 
   use serai_abi::{
-    primitives::{prelude::*, crypto::Signature},
+    primitives::{prelude::*, crypto::SetSignature},
     signals::Halted as _,
     in_instructions::Event,
   };
@@ -775,7 +775,7 @@ mod pallet {
             return false;
           };
           match batch.signature {
-            Signature::Ristretto(signature) => key.verify(&message, &signature.into()),
+            SetSignature::Ristretto(signature) => key.verify(&message, &signature.into()),
           }
         };
 

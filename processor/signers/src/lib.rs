@@ -12,7 +12,7 @@ use dkg::{Curves, ThresholdKeys};
 use frost::curve::Ristretto;
 
 use serai_primitives::{
-  crypto::Signature,
+  crypto::SetSignature,
   validator_sets::{Session, SlashReport},
   instructions::SignedBatch,
 };
@@ -78,7 +78,7 @@ pub trait Coordinator: 'static + Send + Sync {
     &mut self,
     session: Session,
     slash_report: SlashReport,
-    signature: Signature,
+    signature: SetSignature,
   ) -> impl Send + Future<Output = Result<(), Self::EphemeralError>>;
 }
 

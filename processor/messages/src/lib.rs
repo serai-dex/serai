@@ -7,7 +7,7 @@ use dkg::Participant;
 
 use serai_primitives::{
   BlockHash,
-  crypto::{KeyPair, Signature},
+  crypto::{KeyPair, SetSignature},
   validator_sets::{Session, SlashReport},
   instructions::{SignedBatch, OutInstructionWithBalance},
 };
@@ -266,7 +266,7 @@ pub mod coordinator {
   pub enum ProcessorMessage {
     CosignedBlock { cosign: SignedCosign },
     SignedBatch { batch: SignedBatch },
-    SignedSlashReport { session: Session, slash_report: SlashReport, signature: Signature },
+    SignedSlashReport { session: Session, slash_report: SlashReport, signature: SetSignature },
   }
 }
 

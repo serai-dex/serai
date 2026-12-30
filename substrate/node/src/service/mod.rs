@@ -8,6 +8,7 @@ use sp_timestamp::InherentDataProvider as TimestampInherent;
 use sp_consensus_babe::{SlotDuration, inherents::InherentDataProvider as BabeInherent};
 
 use sp_io::SubstrateHostFunctions;
+type SeraiHostFunctions = (SubstrateHostFunctions, serai_abi::SeraiHostFunctions);
 use sc_executor::{sp_wasm_interface::ExtendedHostFunctions, HeapAllocStrategy, WasmExecutor};
 
 use sc_client_api::BlockBackend as _;
@@ -32,10 +33,10 @@ use proposer::SeraiProposerFactory;
 use crate::rpc;
 
 #[cfg(not(feature = "runtime-benchmarks"))]
-pub(crate) type Executor = WasmExecutor<ExtendedHostFunctions<SubstrateHostFunctions, ()>>;
+pub(crate) type Executor = WasmExecutor<ExtendedHostFunctions<SeraiHostFunctions, ()>>;
 #[cfg(feature = "runtime-benchmarks")]
 pub(crate) type Executor = WasmExecutor<
-  ExtendedHostFunctions<SubstrateHostFunctions, frame_benchmarking::benchmarking::HostFunctions>,
+  ExtendedHostFunctions<SeraiHostFunctions, frame_benchmarking::benchmarking::HostFunctions>,
 >;
 
 type FullBackend = sc_service::TFullBackend<Block>;

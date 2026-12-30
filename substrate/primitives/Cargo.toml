@@ -40,6 +40,7 @@ secq256k1 = { path = "../../crypto/secq256k1", default-features = false, feature
 dkg = { package = "musig", path = "../../crypto/dkg/musig", default-features = false }
 
 schnorrkel = { version = "0.11", default-features = false }
+ml-dsa = { version = "0.1", default-features = false, features = ["alloc"] }
 
 bech32 = { version = "0.11", default-features = false }
 
