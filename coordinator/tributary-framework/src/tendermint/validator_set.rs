@@ -7,21 +7,21 @@ use tendermint::{BlockNumber, RoundNumber, ValidatorSet as _};
 /// A wrapper around `HashMap` which caches the results of its functions.
 #[derive(Clone)]
 pub(crate) struct ValidatorSet {
-  validators: HashMap<[u8; 32], NonZero<u16>>,
-  total_weight: NonZero<u16>,
+  validators: HashMap<[u8; 32], NonZero<u8>>,
+  total_weight: NonZero<u8>,
   proposers: Box<[[u8; 32]]>,
 }
 
 impl ValidatorSet {
-  pub(crate) fn new(validators: HashMap<[u8; 32], NonZero<u16>>) -> Self {
+  pub(crate) fn new(validators: HashMap<[u8; 32], NonZero<u8>>) -> Self {
     let total_weight = validators.total_weight();
     /*
       TODO: This builds the cache by calling the underlying, yet the underlying continually ad-hocs
       builds this information, Directly build the cache here.
     */
     let proposers = {
-      let mut proposers = Box::new_uninit_slice(usize::from(u16::from(total_weight)));
-      let mut i = 0u16;
+      let mut proposers = Box::new_uninit_slice(usize::from(u8::from(total_weight)));
+      let mut i = 0u8;
       for proposer in &mut proposers {
         i += 1;
         proposer.write(validators.proposer(
@@ -37,8 +37,8 @@ impl ValidatorSet {
   }
 }
 
-impl AsRef<HashMap<[u8; 32], NonZero<u16>>> for ValidatorSet {
-  fn as_ref(&self) -> &HashMap<[u8; 32], NonZero<u16>> {
+impl AsRef<HashMap<[u8; 32], NonZero<u8>>> for ValidatorSet {
+  fn as_ref(&self) -> &HashMap<[u8; 32], NonZero<u8>> {
     &self.validators
   }
 }
@@ -46,7 +46,7 @@ impl AsRef<HashMap<[u8; 32], NonZero<u16>>> for ValidatorSet {
 impl ::tendermint::ValidatorSet for ValidatorSet {
   type Validator = [u8; 32];
 
-  fn total_weight(&self) -> NonZero<u16> {
+  fn total_weight(&self) -> NonZero<u8> {
     self.total_weight
   }
 
@@ -54,15 +54,15 @@ impl ::tendermint::ValidatorSet for ValidatorSet {
     self.validators.keys()
   }
 
-  fn weight(&self, validator: &Self::Validator) -> Option<NonZero<u16>> {
+  fn weight(&self, validator: &Self::Validator) -> Option<NonZero<u8>> {
     self.validators.get(validator).copied()
   }
 
   fn proposer(&self, block_number: BlockNumber, round_number: RoundNumber) -> Self::Validator {
-    let modulus = u64::from(u16::from(self.total_weight));
+    let modulus = u64::from(u8::from(self.total_weight));
     let reduced_block_number = (u64::from(block_number) - 1) % modulus;
     let reduced_round_number = (u64::from(round_number) - 1) % modulus;
-    let i = u16::try_from((reduced_block_number + reduced_round_number) % modulus).unwrap();
+    let i = u8::try_from((reduced_block_number + reduced_round_number) % modulus).unwrap();
     self.proposers[usize::from(i)]
   }
 }

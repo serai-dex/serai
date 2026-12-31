@@ -284,8 +284,8 @@ impl BlockHeader {
 ///
 /// The block's serialization prefixes the list of slashes with the two-byte little-endian encoding
 /// of its length and the list of transactions with the four-byte little-endian encoding of its
-/// length. The limit on slashes is complete as there are at most [`u16::MAX`] validators. The
-/// limit on transactions is practical and enforced as a syntactic requirement.
+/// length. The limit on slashes is complete as there are at most [`u8::MAX`] validators. The limit
+/// on transactions is practical and enforced as a syntactic requirement.
 #[derive(Clone, Debug)]
 pub struct Block<T: Transaction> {
   header: BlockHeader,
@@ -306,9 +306,9 @@ impl<T: Transaction> ReadWrite for Block<T> {
     let header = BlockHeader::read(&mut reader)?;
 
     let slashes = (0 .. {
-      let mut slashes = [0; 2];
+      let mut slashes = [0u8; 1];
       reader.read_exact(&mut slashes)?;
-      u16::from_le_bytes(slashes)
+      slashes[0]
     })
       .map(|_| Slash::read(&mut reader))
       .collect::<Result<Box<[_]>, _>>()?;
@@ -329,7 +329,7 @@ impl<T: Transaction> ReadWrite for Block<T> {
     header.write(&mut writer)?;
 
     writer.write_all(
-      &u16::try_from(slashes.len())
+      &u8::try_from(slashes.len())
         .map_err(|_| io::Error::other("block has more slashes than validators"))?
         .to_le_bytes(),
     )?;
@@ -355,7 +355,7 @@ impl<T: Transaction> Block<T> {
   ///
   /// This is equal to the serialized length of a block header, followed by the lengths of the
   /// (empty) list of slashes and the (empty) list of transactions.
-  pub(crate) const EMPTY_BLOCK_SIZE: usize = BlockHeader::SIZE + 2 + 4;
+  pub(crate) const EMPTY_BLOCK_SIZE: usize = BlockHeader::SIZE + 1 + 4;
 
   /// This block's time, represented as a `SystemTime`.
   pub(crate) fn system_time(&self) -> Result<SystemTime, SyntacticError> {
@@ -468,7 +468,7 @@ impl<T: Transaction> Block<T> {
   /// any scrutiny).
   pub fn verify_syntax(&self, genesis: [u8; 32]) -> Result<(), SyntacticError> {
     /*
-      The Tributary only supports up to `u16::MAX` validators, so if there's more slashes than
+      The Tributary only supports up to `u8::MAX` validators, so if there's more slashes than
       this, some MUST be either for non-validators _or_ duplicates.
 
       We check this now as serialization of a block prefixes the slashes with their length, encoded
@@ -478,7 +478,7 @@ impl<T: Transaction> Block<T> {
       We return it as `ExceededSizeLimit` under the argument that the amount of slashes exceeds the
       limit on the amount of slashes, and due to a lack of a more relevant error.
     */
-    if self.slashes.len() > usize::from(u16::MAX) {
+    if self.slashes.len() > usize::from(u8::MAX) {
       Err(SyntacticError::ExceededSizeLimit { size: None })?;
     }
     // This length is serialized as a `u32`, so it must be less than or equal to `u32::MAX`

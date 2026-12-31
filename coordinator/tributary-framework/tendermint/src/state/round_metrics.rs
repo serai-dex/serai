@@ -65,11 +65,11 @@ pub(super) struct RoundMetrics<B: Blockchain> {
   observed_proposal: Option<(B::Validator, Option<RoundNumber>, B::Block)>,
 
   /// The weight of the prevotes which have been observed this round.
-  observed_prevotes_weight: u16,
+  observed_prevotes_weight: u8,
   /// The weight of the prevotes which have been observed for the proposal this round.
-  observed_prevotes_for_proposal: u16,
+  observed_prevotes_for_proposal: u8,
   /// The weight of the prevotes which have been observed for `None` this round.
-  observed_prevotes_for_none: u16,
+  observed_prevotes_for_none: u8,
   /// The prevotes which have been observed for this round.
   #[expect(clippy::type_complexity)]
   observed_prevotes: HashMap<
@@ -78,9 +78,9 @@ pub(super) struct RoundMetrics<B: Blockchain> {
   >,
 
   /// The weight of the precommits which have been observed this round.
-  observed_precommits_weight: u16,
+  observed_precommits_weight: u8,
   /// The weight of the precommits which have been observed for the proposal this round.
-  observed_precommits_for_proposal: u16,
+  observed_precommits_for_proposal: u8,
   /// The precommits which have been observed for this round.
   #[expect(clippy::type_complexity)]
   observed_precommits: HashMap<
@@ -141,17 +141,17 @@ impl<B: BorshyBlockchain> RoundMetrics<B> {
   }
   /// The weight of the prevotes which have been observed for `None` this round.
   #[must_use]
-  pub(super) fn observed_prevotes_for_none(&self) -> u16 {
+  pub(super) fn observed_prevotes_for_none(&self) -> u8 {
     self.observed_prevotes_for_none
   }
   /// The weight of the prevotes which have been observed this round.
   #[must_use]
-  pub(super) fn observed_prevotes(&self) -> u16 {
+  pub(super) fn observed_prevotes(&self) -> u8 {
     self.observed_prevotes_weight
   }
   /// The weight of the precommits which have been observed this round.
   #[must_use]
-  pub(super) fn observed_precommits(&self) -> u16 {
+  pub(super) fn observed_precommits(&self) -> u8 {
     self.observed_precommits_weight
   }
   /// The commit, if one is ready.
@@ -205,7 +205,7 @@ impl<B: BorshyBlockchain> RoundMetrics<B> {
                 minimal for the current validators we have (that we would remove lower-weight
                 validators before removing any higher-weight validators).
               */
-              let validator_weight = validator_set.weight(validator).map(u16::from).unwrap_or(0);
+              let validator_weight = validator_set.weight(validator).map(u8::from).unwrap_or(0);
               if ((*weight) - threshold) >= validator_weight {
                 *weight -= validator_weight;
                 return false;
@@ -289,7 +289,7 @@ impl<B: BorshyBlockchain> RoundMetrics<B> {
     for (validator, (block, _signature)) in &self.observed_prevotes {
       if (*block) == Some(proposal_hash) {
         self.observed_prevotes_for_proposal +=
-          validator_set.weight(validator).map(u16::from).unwrap_or(0);
+          validator_set.weight(validator).map(u8::from).unwrap_or(0);
       }
     }
 
@@ -299,7 +299,7 @@ impl<B: BorshyBlockchain> RoundMetrics<B> {
         Some(semantic_hash)
       {
         self.observed_precommits_for_proposal +=
-          validator_set.weight(validator).map(u16::from).unwrap_or(0);
+          validator_set.weight(validator).map(u8::from).unwrap_or(0);
       }
     }
   }
@@ -335,7 +335,7 @@ impl<B: BorshyBlockchain> RoundMetrics<B> {
       }
     }
 
-    let weight = validator_set.weight(&validator).map(u16::from).unwrap_or(0);
+    let weight = validator_set.weight(&validator).map(u8::from).unwrap_or(0);
     self.observed_prevotes_weight += weight;
 
     match block {
@@ -392,7 +392,7 @@ impl<B: BorshyBlockchain> RoundMetrics<B> {
       }
     }
 
-    let weight = validator_set.weight(&validator).map(u16::from).unwrap_or(0);
+    let weight = validator_set.weight(&validator).map(u8::from).unwrap_or(0);
     self.observed_precommits_weight += weight;
 
     match block_and_precommit_signature {

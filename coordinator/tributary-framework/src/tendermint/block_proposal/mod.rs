@@ -145,7 +145,7 @@ impl<
       Transactions::EMPTY
     };
     let mut transactions_pop_i =
-      u16::try_from((*projection.weak_entropy) & u64::from(u16::MAX)).unwrap();
+      u8::try_from((*projection.weak_entropy) & u64::from(u8::MAX)).unwrap();
 
     let block = loop {
       match Block::instantiate(

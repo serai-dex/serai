@@ -269,7 +269,7 @@ impl<
     db: D,
     genesis: [u8; 16],
     genesis_time: Option<u64>,
-    validators: HashMap<[u8; 32], NonZero<u16>>,
+    validators: HashMap<[u8; 32], NonZero<u8>>,
     tendermint_network: N,
     mempool_network: MN,
     key: Zeroizing<<Ristretto as WrappedGroup>::F>,

@@ -64,7 +64,7 @@ impl<T: Transaction> Blockchain<T> {
     getter: &impl Get,
     genesis: [u8; 32],
     genesis_time: u64,
-    validator_set: HashMap<[u8; 32], NonZero<u16>>,
+    validator_set: HashMap<[u8; 32], NonZero<u8>>,
     signature_scheme: SignatureScheme,
   ) -> Self {
     Self {

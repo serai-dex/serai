@@ -48,7 +48,7 @@ impl<B: ::tendermint::Block>
 /// validator's signing key.
 fn make_tributary(
   db: MemDb,
-  weights: &[u16],
+  weights: &[u8],
 ) -> (NewSetInformation, TributaryHandle<MemDb, Transaction>) {
   let mut key = None;
   let mut validator_keys = vec![];
@@ -59,7 +59,7 @@ fn make_tributary(
     key = Some(this_key);
     validator_keys.push((pub_key, NonZero::new(weight).unwrap()));
     let addr = SeraiAddress(pub_key.to_bytes());
-    validators.push((addr, weight));
+    validators.push((addr, u16::from(weight)));
   }
   let set_info = new_test_set_info(&validators);
   let (tributary, tributary_handle) = Tributary::<MemDb, Transaction, ()>::new(

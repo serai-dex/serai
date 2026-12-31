@@ -185,7 +185,7 @@ pub(super) struct TrackedRounds<B: Blockchain> {
   /// This is updated in sync with `messages` to determine if we have to jump ahead or not. The
   /// key, `NonZero<u64>`, represents the `RoundNumber` yet `NonZero<u64>: Hash` and
   /// `RoundNumber: !Hash`.
-  round_tallies: HashMap<NonZero<u64>, u16>,
+  round_tallies: HashMap<NonZero<u64>, u8>,
 }
 
 #[doc(hidden)]
@@ -279,7 +279,7 @@ impl<B: Blockchain> TrackedRounds<B> {
     };
 
     // If we have round messages for distinct rounds, clear them now
-    let validator_weight = validator_set.weight(&validator).map(u16::from).unwrap_or(0);
+    let validator_weight = validator_set.weight(&validator).map(u8::from).unwrap_or(0);
     for pruned_round in all_round_messages.retain(&tracked_rounds) {
       let Entry::Occupied(mut entry) = self.round_tallies.entry(pruned_round.0) else {
         panic!("round present in messages but no corresponding tally?")

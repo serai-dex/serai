@@ -18,10 +18,10 @@ pub(super) struct ObservedBlockNumbers<V: Validator> {
   /// consensus for a block.
   ///
   /// We use a [`BTreeMap`] to ensure we can iterate over this in an efficient manner.
-  block_tallies: BTreeMap<BlockNumber, u16>,
+  block_tallies: BTreeMap<BlockNumber, u8>,
 
   /// The sum weight of the current tallies.
-  tallied_weight: u16,
+  tallied_weight: u8,
 }
 
 impl<V: Validator> ObservedBlockNumbers<V> {
@@ -63,7 +63,7 @@ impl<V: Validator> ObservedBlockNumbers<V> {
       None?;
     }
 
-    let validator_weight = validator_set.weight(&validator).map(u16::from).unwrap_or(0);
+    let validator_weight = validator_set.weight(&validator).map(u8::from).unwrap_or(0);
 
     match self.block_numbers.entry(validator) {
       hash_map::Entry::Occupied(mut entry) => {

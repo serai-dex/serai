@@ -189,7 +189,7 @@ pub trait ValidatorSet {
   /// The total weight of all validators.
   ///
   /// If this method is incorrect, the Tendermint process MAY panic or be otherwise incorrect.
-  fn total_weight(&self) -> NonZero<u16>;
+  fn total_weight(&self) -> NonZero<u8>;
 
   /// An iterator over every validator.
   ///
@@ -205,23 +205,23 @@ pub trait ValidatorSet {
   /// This MUST be consistent for the lifetime of this blockchain.
   ///
   /// If this method is incorrect, the Tendermint process MAY panic or be otherwise incorrect.
-  fn weight(&self, validator: &Self::Validator) -> Option<NonZero<u16>>;
+  fn weight(&self, validator: &Self::Validator) -> Option<NonZero<u8>>;
 
   /// The threshold of weight needed for consensus.
   ///
   /// This MUST return a value equal to `((self.total_weight() * 2) / 3) + 1`, as the provided
   /// implementation does.
-  fn threshold(&self) -> u16 {
-    u16::try_from(((u32::from(u16::from(self.total_weight())) * 2) / 3) + 1)
-      .expect("threshold is less than or equal to the total weight, which is a `u16`")
+  fn threshold(&self) -> u8 {
+    u8::try_from(((u16::from(u8::from(self.total_weight())) * 2) / 3) + 1)
+      .expect("threshold is less than or equal to the total weight, which is a `u8`")
   }
 
   /// The threshold of weight which may be faulty.
   ///
   /// This MUST return a value equal to `self.total_weight() - self.threshold()`, as the provided
   /// implementation does.
-  fn fault_threshold(&self) -> u16 {
-    u16::from(self.total_weight()) - self.threshold()
+  fn fault_threshold(&self) -> u8 {
+    u8::from(self.total_weight()) - self.threshold()
   }
 
   /// The proposer for this block and round number.
@@ -234,7 +234,7 @@ pub trait ValidatorSet {
 impl<V: ?Sized + ValidatorSet> ValidatorSet for &V {
   type Validator = V::Validator;
 
-  fn total_weight(&self) -> NonZero<u16> {
+  fn total_weight(&self) -> NonZero<u8> {
     V::total_weight(self)
   }
 
@@ -242,7 +242,7 @@ impl<V: ?Sized + ValidatorSet> ValidatorSet for &V {
     V::validators(self)
   }
 
-  fn weight(&self, validator: &Self::Validator) -> Option<NonZero<u16>> {
+  fn weight(&self, validator: &Self::Validator) -> Option<NonZero<u8>> {
     V::weight(self, validator)
   }
 
@@ -258,12 +258,12 @@ macro_rules! map {
       type Validator = V;
 
       /// This MAY panic or be incorrect if the values' sum is zero or is not representable in a
-      /// `u16`.
-      fn total_weight(&self) -> NonZero<u16> {
+      /// `u8`.
+      fn total_weight(&self) -> NonZero<u8> {
         NonZero::new(
           self
             .values()
-            .try_fold(0u16, |accum, value| accum.checked_add(u16::from(*value)))
+            .try_fold(0u8, |accum, value| accum.checked_add(u8::from(*value)))
             .unwrap(),
         )
         .unwrap()
@@ -273,7 +273,7 @@ macro_rules! map {
         self.keys()
       }
 
-      fn weight(&self, validator: &Self::Validator) -> Option<NonZero<u16>> {
+      fn weight(&self, validator: &Self::Validator) -> Option<NonZero<u8>> {
         self.get(validator).copied()
       }
 
@@ -302,14 +302,9 @@ macro_rules! map {
         proposer? Does that design work today when we don't bound when we call this?
       */
       fn proposer(&self, block_number: BlockNumber, round_number: RoundNumber) -> Self::Validator {
-        const {
-          // We need `u16::MAX + 1` to be representable in `usize` and `u16::MAX <= isize::MAX`
-          assert!(usize::BITS > 16);
-        }
-
         use alloc::vec::Vec;
 
-        let total_weight = u16::from(self.total_weight());
+        let total_weight = u8::from(self.total_weight());
 
         let i = usize::from({
           // Initialize the round robin's starting index to the starting index of this block
@@ -317,15 +312,15 @@ macro_rules! map {
           // Offset by the current round number
           let round_i = (u64::from(round_number) - 1) % u64::from(total_weight);
           let i = (block_i + round_i) % u64::from(total_weight);
-          u16::try_from(i).expect(
-            "`i` indexes a validator by weight, where the weight is representable in a `u16`",
+          u8::try_from(i).expect(
+            "`i` indexes a validator by weight, where the weight is representable in a `u8`",
           )
         });
 
         let mut all_keys = Vec::with_capacity((i + 2).min(usize::from(total_weight)));
         for (key, value) in self {
           let mut insert_at = 0;
-          for weight_i in 0 .. u16::from(*value) {
+          for weight_i in 0 .. u8::from(*value) {
             /*
               Find the index to insert this such that the list remains sorted after insertion.
 
@@ -339,7 +334,7 @@ macro_rules! map {
               sorting criteria.
             */
             match all_keys[insert_at ..].binary_search_by(
-              |(existing_weight, existing_key): &(u16, &V)| {
+              |(existing_weight, existing_key): &(u8, &V)| {
                 existing_weight.cmp(&weight_i).then((*existing_key).cmp(key))
               },
             ) {
@@ -375,17 +370,15 @@ macro_rules! map {
   };
 }
 
-#[cfg(not(target_pointer_width = "16"))]
 map!(
   "alloc",
-  alloc::collections::BTreeMap<V, NonZero<u16>>,
+  alloc::collections::BTreeMap<V, NonZero<u8>>,
   V: PartialOrd + Ord + Validator
 );
 
-#[cfg(not(target_pointer_width = "16"))]
 map!(
   "std",
-  std::collections::HashMap<V, NonZero<u16>, H>,
+  std::collections::HashMap<V, NonZero<u8>, H>,
   V: PartialOrd + Ord + Validator, H: core::hash::BuildHasher
 );
 
@@ -580,13 +573,13 @@ mod tests {
 pub(crate) use tests::*;
 
 #[cfg(all(test, any(feature = "alloc", feature = "std")))]
-fn test_map<M: FromIterator<(u16, NonZero<u16>)> + ValidatorSet<Validator = u16>>() {
-  let test = |pairs: &[(u16, NonZero<u16>)]| {
+fn test_map<M: FromIterator<(u8, NonZero<u8>)> + ValidatorSet<Validator = u8>>() {
+  let test = |pairs: &[(u8, NonZero<u8>)]| {
     let map = pairs.iter().copied().collect::<M>();
 
     assert_eq!(
-      u16::from(map.total_weight()),
-      pairs.iter().map(|(_validator, weight)| u16::from(*weight)).sum::<u16>()
+      u8::from(map.total_weight()),
+      pairs.iter().map(|(_validator, weight)| u8::from(*weight)).sum::<u8>()
     );
 
     assert_eq!(
@@ -607,7 +600,7 @@ fn test_map<M: FromIterator<(u16, NonZero<u16>)> + ValidatorSet<Validator = u16>
     let proposers = {
       let mut proposers = alloc::vec::Vec::new();
       for (validator, weight) in pairs.iter().copied() {
-        let weight = u16::from(weight);
+        let weight = u8::from(weight);
         for w in 0 .. weight {
           proposers.push((validator, w));
         }
@@ -666,15 +659,14 @@ fn test_map<M: FromIterator<(u16, NonZero<u16>)> + ValidatorSet<Validator = u16>
 
   // Test with uniform and randomly-sampled weights
   for weighted in [false, true] {
-    // Test from only one validator to 128 validators
-    for len in 1 .. 128 {
+    // Test from only one validator to 127 validators
+    for len in 1 .. 127 {
       test(
         &(1 ..= len)
           .map(|i| {
             let weight = if weighted {
               use rand_core::{TryRngCore as _, OsRng};
-              NonZero::new(u16::try_from(1 + (OsRng.try_next_u64().unwrap() % 16)).unwrap())
-                .unwrap()
+              NonZero::new(u8::try_from(1 + (OsRng.try_next_u64().unwrap() % 2)).unwrap()).unwrap()
             } else {
               NonZero::new(1).unwrap()
             };
@@ -688,10 +680,10 @@ fn test_map<M: FromIterator<(u16, NonZero<u16>)> + ValidatorSet<Validator = u16>
 #[cfg(feature = "alloc")]
 #[test]
 fn test_btree_map() {
-  test_map::<alloc::collections::BTreeMap<u16, NonZero<u16>>>();
+  test_map::<alloc::collections::BTreeMap<u8, NonZero<u8>>>();
 }
 #[cfg(feature = "std")]
 #[test]
 fn test_hash_map() {
-  test_map::<std::collections::HashMap<u16, NonZero<u16>>>();
+  test_map::<std::collections::HashMap<u8, NonZero<u8>>>();
 }

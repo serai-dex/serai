@@ -88,7 +88,7 @@ fn message_scoped_transcript() {
 /// This is bound to the genesis hash of the Tributary, providing domain-separation across
 /// Tributaries.
 // TODO: We currently represent validators as `[u8; 32]`, the byte representation of their public
-// keys. Should we represent them as `u16`, as possible by also including a sorted list of
+// keys. Should we represent them as `u8`, as possible by also including a sorted list of
 // validators here?
 #[derive(Clone)]
 pub(crate) struct SignatureScheme {
@@ -209,21 +209,21 @@ impl AggregateSignature {
 impl BorshSerialize for AggregateSignature {
   fn serialize<W: Write>(&self, writer: &mut W) -> Result<(), io::Error> {
     /*
-      We use `u16` to represent the amount of validators included due to Tendermint having the
+      We use `u8` to represent the amount of validators included due to Tendermint having the
       following definition:
 
       ```rs
       trait ValidatorSet {
         ...
-        fn total_weight(&self) -> NonZero<u16>;
+        fn total_weight(&self) -> NonZero<u8>;
         ...
       }
 
-      which means any legitimate aggregate signature will have at most `u16::MAX` weight and
-      therefore `u16::MAX` validators.
+      which means any legitimate aggregate signature will have at most `u8::MAX` weight and
+      therefore `u8::MAX` validators.
     */
     writer.write_all(
-      &u16::try_from(self.validators())
+      &u8::try_from(self.validators())
         .map_err(|_| {
           io::Error::other("aggregate signature has more validators than possible weight")
         })?
@@ -235,9 +235,9 @@ impl BorshSerialize for AggregateSignature {
 impl BorshDeserialize for AggregateSignature {
   fn deserialize_reader<R: Read>(reader: &mut R) -> Result<Self, io::Error> {
     let validators = {
-      let mut bytes = [0; 2];
+      let mut bytes = [0u8; 1];
       reader.read_exact(&mut bytes)?;
-      u16::from_le_bytes(bytes)
+      bytes[0]
     };
 
     let len =

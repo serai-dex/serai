@@ -131,7 +131,7 @@ pub trait Block: Clone {
 pub trait Blockchain {
   /// The type used to identify validators.
   ///
-  /// It is RECOMMENDED to use [`u16`] to identify validators.
+  /// It is RECOMMENDED to use [`u8`] to identify validators.
   type Validator: Validator;
   /// The type used to define the validator set.
   type ValidatorSet: ?Sized + ValidatorSet<Validator = Self::Validator>;

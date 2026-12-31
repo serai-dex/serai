@@ -52,8 +52,8 @@ pub(crate) fn validators_satisfy_threshold<V: Validator>(
   // Ensure every validator is in fact a validator and their sum weight satisfies the threshold
   validators
     .into_iter()
-    .try_fold(0u16, |accum, validator| {
-      validator_set.weight(&validator).and_then(|weight| accum.checked_add(u16::from(weight)))
+    .try_fold(0u8, |accum, validator| {
+      validator_set.weight(&validator).and_then(|weight| accum.checked_add(u8::from(weight)))
     })
     .is_some_and(|sum| sum >= validator_set.threshold())
 }
@@ -354,7 +354,7 @@ mod tests {
     };
     assert_eq!(actual_commit.block_number(), commit.block_number);
 
-    let verify = |valid, actual_commit: &Commit<_>, weights: Vec<(_, u16)>| {
+    let verify = |valid, actual_commit: &Commit<_>, weights: Vec<(_, u8)>| {
       assert_eq!(
         actual_commit.verify(
           &weights

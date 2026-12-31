@@ -139,7 +139,7 @@ impl<T: Transaction> Transactions<T> {
     }
 
     /*
-      This is guaranteed to not overflow as we're summing at most `u16::MAX` values,
+      This is guaranteed to not overflow as we're summing at most `u8::MAX` values,
       and `usize` is at least `u16`.
     */
     let signed_transactions_size = per_signer
@@ -194,7 +194,7 @@ impl<T: Transaction> Transactions<T> {
   /// The value `i` is used to decide _a_ collection to remove from but it is not the index of the
   /// collection to remove from. This function will mutate `i` such that on successive calls,
   /// the collection removed from is rotated.
-  pub(super) fn pop(&mut self, i: &mut u16) -> Option<(usize, T)> {
+  pub(super) fn pop(&mut self, i: &mut u8) -> Option<(usize, T)> {
     if let Some(signer_to_remove_from) = usize::from(*i).checked_rem(self.per_signer.len()) {
       let popped = self.per_signer[signer_to_remove_from]
         .pop()

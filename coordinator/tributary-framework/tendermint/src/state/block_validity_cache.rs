@@ -22,7 +22,7 @@ mod std {
     ///
     /// Note if this was ever cached as valid, any future occurrences of this block will
     /// automatically be considered valid, independently of who proposes it.
-    count: u16,
+    count: u8,
   }
   type CacheEntry<'map, B> = Entry<'map, <<B as Blockchain>::Block as Block>::Hash, CacheValue>;
 
@@ -254,7 +254,7 @@ fn cache_evict_with_temporal() {
   struct TestBlockchain;
   impl Blockchain for TestBlockchain {
     type Validator = u8;
-    type ValidatorSet = ::std::collections::HashMap<u8, NonZero<u16>>;
+    type ValidatorSet = ::std::collections::HashMap<u8, NonZero<u8>>;
     type SignatureScheme = crate::TestSignatureScheme;
 
     type Genesis = [u8; 1];

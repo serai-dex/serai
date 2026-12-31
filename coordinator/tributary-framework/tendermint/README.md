@@ -72,7 +72,7 @@ Tendermint protocol. Any consideration of validators changing, such as along an
 'epoch' boundary, is excluded from and not considered by this library.
 
 Validators are weighted, where the sum weight of validators is restricted to
-the range `1 ..= u16::MAX`.
+the range `1 ..= u8::MAX`.
 
 ### Memory Usage
 

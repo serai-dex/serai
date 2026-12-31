@@ -17,11 +17,11 @@ use tendermint_consensus::{
   MessageFor, Network, SlashReason, Tendermint, TendermintHandle,
 };
 
-type TestValidator = u16;
+type TestValidator = u8;
 // This is not a cryptographic hash and is solely for testing purposes
 type TestBlockHash = [u8; 4];
 
-struct TestSigner(u16);
+struct TestSigner(u8);
 impl Signer for TestSigner {
   type Validator = TestValidator;
   // This is not a cryptographic signature and is solely for testing purposes
@@ -149,13 +149,13 @@ impl Block for TestBlock {
 }
 
 struct TestNetwork {
-  validator_set: HashMap<u16, NonZero<u16>>,
+  validator_set: HashMap<u8, NonZero<u8>>,
   all_validators: Arc<RwLock<Vec<TendermintHandle<Self>>>>,
 }
 
 impl Blockchain for TestNetwork {
-  type Validator = u16;
-  type ValidatorSet = HashMap<u16, NonZero<u16>>;
+  type Validator = u8;
+  type ValidatorSet = HashMap<u8, NonZero<u8>>;
   type SignatureScheme = TestSignatureScheme;
   type Genesis = [u8; 0];
   type Block = TestBlock;
@@ -216,7 +216,7 @@ impl Blockchain for TestNetwork {
 
 impl
   Network<
-    u16,
+    u8,
     <TestSignatureScheme as SignatureScheme>::Signature,
     <TestSignatureScheme as SignatureScheme>::AggregateSignature,
     TestBlock,
@@ -246,14 +246,14 @@ impl
 
 impl TestNetwork {
   async fn spawn(validators: usize) {
-    let validator_set = (0 .. u16::try_from(validators).unwrap())
+    let validator_set = (0 .. u8::try_from(validators).unwrap())
       .map(|validator| (validator, NonZero::new(1).unwrap()))
       .collect::<HashMap<_, _>>();
 
     let arc = Arc::new(RwLock::new(vec![]));
 
     for i in 0 .. validators {
-      let i = u16::try_from(i).unwrap();
+      let i = u8::try_from(i).unwrap();
       let (handle, process) = Tendermint::process(
         TestNetwork { validator_set: validator_set.clone(), all_validators: arc.clone() },
         TestSigner(i),

@@ -126,7 +126,7 @@ the application which indexes it) prevents emitting slashes.
 - For more context on integration, please read
   [`tendermint-consensus`'s documentation](https://docs.rs/tendermint-consensus).
 
-- Up to 65,535 validators are supported ([`u16::MAX`]). Despite that, due to
+- Up to 255 validators are supported ([`u8::MAX`]). Despite that, due to
   algorithmic complexities and practical inefficiencies, large validator sets
   likely SHOULD NOT be used. No representations of this library's performance
   with large validator sets are made.

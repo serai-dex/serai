@@ -489,9 +489,19 @@ pub(crate) fn spawn_tributary<P: P2pSend<Transaction>>(
   for (validator, weight) in set.validators.iter().copied() {
     let validator_key = <Ristretto as GroupIo>::read_G(&mut validator.0.as_slice())
       .expect("Serai validator had an invalid public key");
+    #[expect(clippy::assertions_on_constants, clippy::eq_op)]
+    const {
+      assert!(u8::MAX == 255);
+      assert!(serai_client_serai::abi::primitives::validator_sets::KeyShares::MAX_PER_SET <= 255);
+    }
     tributary_validators.insert(
       validator_key.to_bytes(),
-      NonZero::new(weight).expect("Serai declared validator without any weight"),
+      NonZero::new(
+        u8::try_from(weight).expect(
+          "Serai declared validator with more weight than possible key shares within a set",
+        ),
+      )
+      .expect("Serai declared validator without any weight"),
     );
   }
 
