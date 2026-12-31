@@ -259,7 +259,7 @@ impl<S: ScannerFeed> ScannerGlobalDb<S> {
       });
     }
     assert!(keys.len() <= 2, "more than two keys active");
-    assert!(keys.len() > 0, "no active keys as of provided block {block_number}");
+    assert!(!keys.is_empty(), "no active keys as of provided block {block_number}");
     Some(keys)
   }
 
