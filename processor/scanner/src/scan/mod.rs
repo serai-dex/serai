@@ -20,6 +20,7 @@ use crate::{
   },
   BlockExt as _, ScannerFeed, AddressFor, OutputFor, Return, sort_outputs,
   eventuality::latest_scannable_block,
+  index::latest_finalized_block,
 };
 
 mod db;
@@ -103,13 +104,19 @@ impl<D: 'static + Send + Sync + for<'db> Db<Transaction<'db>: Send>, S: ScannerF
   fn run_iteration(&mut self) -> impl Send + Future<Output = Result<bool, Self::Error>> {
     async move {
       // Fetch the safe to scan block
-      let latest_scannable =
-        latest_scannable_block::<S>(&self.db).expect("ScanTask run before writing the start block");
+      let latest_safe_to_scan = {
+        let latest_scannable = latest_scannable_block::<S>(&self.db)
+          .expect("ScanTask run before writing the start block");
+        let latest_finalized =
+          latest_finalized_block(&self.db).expect("IndexTask run before writing the start block");
+        latest_scannable.min(latest_finalized)
+      };
+
       // Fetch the next block to scan
       let next_to_scan = ScanDb::<S>::next_to_scan_for_outputs_block(&self.db)
         .expect("ScanTask run before writing the start block");
 
-      for b in next_to_scan ..= latest_scannable {
+      for b in next_to_scan ..= latest_safe_to_scan {
         let block = self.feed.block_by_number(&self.db, b).await?;
 
         log::info!("scanning block: {} ({b})", hex::encode(block.id()));
@@ -128,6 +135,12 @@ impl<D: 'static + Send + Sync + for<'db> Db<Transaction<'db>: Send>, S: ScannerF
             let key = keys.pop().unwrap();
             // Unless this key is active, but not yet reporting
             if key.stage == LifetimeStage::ActiveYetNotReporting {
+              if keys.is_empty() {
+                log::info!(
+                  "Using key in ActiveYetNotReporting stage since there are no other keys to use"
+                );
+                break key.key;
+              }
               continue;
             }
             break key.key;
@@ -370,7 +383,7 @@ impl<D: 'static + Send + Sync + for<'db> Db<Transaction<'db>: Send>, S: ScannerF
       }
 
       // Run dependents if we successfully scanned any blocks
-      Ok(next_to_scan <= latest_scannable)
+      Ok(next_to_scan <= latest_safe_to_scan)
     }
   }
 }
