@@ -1,8 +1,8 @@
 [package]
-name = "serai-transport-encryption"
+name = "squeaky-bike"
 version = "0.1.0"
-description = "Serai's implementation of transport-layer encryption"
-license = "AGPL-3.0-only"
+description = "Authenticated, confidential, and indistinguishable encrypted channels"
+license = "MIT"
 repository = "https://github.com/serai-dex/serai/tree/develop/coordinator/p2p/encryption"
 authors = ["Luke Parker <lukeparker5132@gmail.com>"]
 keywords = []

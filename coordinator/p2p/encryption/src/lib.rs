@@ -33,8 +33,11 @@ type MacLen = U16;
 type UsablePacketSize = Diff<Diff<PacketSize, MacLen>, LenEncoding>;
 
 pin_project_lite::pin_project! {
-  /// A transport with encryption layered on.
-  pub struct Encrypted<S> {
+  /// A Squeaky Bike channel.
+  ///
+  /// This is the result of a handshake, with all bytes written/read authenticated, confidential,
+  /// and indistinguishable per the Squeaky Bike specification.
+  pub struct Channel<S> {
     is_dialer: bool,
     shared_secret: SharedSecret,
     dialer: Encryption,
@@ -59,8 +62,10 @@ pub trait SpawnBlocking {
   fn spawn_blocking<R: 'static + Send, F: 'static + Send + FnOnce() -> R>(f: F) -> Self::Future<R>;
 }
 
-impl<S: Unpin + AsyncRead + AsyncWrite> Encrypted<S> {
+impl<S: Unpin + AsyncRead + AsyncWrite> Channel<S> {
   /// Layer encryption onto this transport.
+  ///
+  /// `E` will be used to perform the key exchange that secures this connection.
   pub async fn new<E: SpawnBlocking>(
     rng: impl 'static + Send + RngCore + CryptoRng,
     is_dialer: bool,
@@ -98,7 +103,7 @@ impl<S: Unpin + AsyncRead + AsyncWrite> Encrypted<S> {
       if is_dialer { <UsablePacketSize as Unsigned>::U16 } else { 0 },
     );
 
-    Ok(Encrypted { is_dialer, shared_secret, dialer, listener, transport })
+    Ok(Self { is_dialer, shared_secret, dialer, listener, transport })
   }
 
   /// The shared secret which secures this connection.
@@ -111,7 +116,7 @@ struct Progress {
   scheduled_wake_up: bool,
 }
 
-impl<S: AsyncRead> Encrypted<S> {
+impl<S: AsyncRead> Channel<S> {
   /// Progress the encryption layer's reader.
   ///
   /// This will read from the underlying transport to the buffered packet, and if there's no
@@ -200,7 +205,7 @@ impl<S: AsyncRead> Encrypted<S> {
   }
 }
 
-impl<S: AsyncRead> AsyncRead for Encrypted<S> {
+impl<S: AsyncRead> AsyncRead for Channel<S> {
   fn poll_read(
     mut self: Pin<&mut Self>,
     cx: &mut Context<'_>,
@@ -251,7 +256,7 @@ impl<S: AsyncRead> AsyncRead for Encrypted<S> {
   }
 }
 
-impl<S: AsyncWrite> Encrypted<S> {
+impl<S: AsyncWrite> Channel<S> {
   /// Progress the encryption layer's writer.
   ///
   /// This will write a buffered packet to the underlying transport, and if there's no packet in
@@ -306,7 +311,7 @@ impl<S: AsyncWrite> Encrypted<S> {
   }
 }
 
-impl<S: AsyncWrite> AsyncWrite for Encrypted<S> {
+impl<S: AsyncWrite> AsyncWrite for Channel<S> {
   fn poll_write(
     mut self: Pin<&mut Self>,
     cx: &mut Context<'_>,

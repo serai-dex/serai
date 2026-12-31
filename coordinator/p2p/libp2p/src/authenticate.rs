@@ -20,7 +20,7 @@ use futures_util::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _}
 use libp2p_identity::PeerId;
 use libp2p_core::upgrade::{UpgradeInfo, InboundConnectionUpgrade, OutboundConnectionUpgrade};
 
-use serai_transport_encryption::Encrypted;
+use squeaky_bike::Channel;
 
 use crate::peer_id_from_public;
 
@@ -36,7 +36,7 @@ impl<T> Future for UnwrapJoinHandle<T> {
   }
 }
 struct TokioSpawnBlocking;
-impl serai_transport_encryption::SpawnBlocking for TokioSpawnBlocking {
+impl squeaky_bike::SpawnBlocking for TokioSpawnBlocking {
   type Future<R> = UnwrapJoinHandle<R>;
   fn spawn_blocking<R: 'static + Send, F: 'static + Send + FnOnce() -> R>(f: F) -> Self::Future<R> {
     UnwrapJoinHandle(tokio::task::spawn_blocking(f))
@@ -147,7 +147,7 @@ impl UpgradeInfo for OnlyValidators {
 impl<S: 'static + Send + Unpin + AsyncRead + AsyncWrite> InboundConnectionUpgrade<S>
   for OnlyValidators
 {
-  type Output = (PeerId, Encrypted<S>);
+  type Output = (PeerId, Channel<S>);
   type Error = io::Error;
   type Future = Pin<Box<dyn Send + Future<Output = Result<Self::Output, Self::Error>>>>;
 
@@ -157,7 +157,7 @@ impl<S: 'static + Send + Unpin + AsyncRead + AsyncWrite> InboundConnectionUpgrad
     _info: <Self as UpgradeInfo>::Info,
   ) -> <Self as InboundConnectionUpgrade<S>>::Future {
     Box::pin(async move {
-      let mut socket = Encrypted::new::<TokioSpawnBlocking>(OsRng, false, socket).await?;
+      let mut socket = Channel::new::<TokioSpawnBlocking>(OsRng, false, socket).await?;
       let shared_secret = Zeroizing::new(*socket.shared_secret());
       let (our_challenge, dialer_challenge) = OnlyValidators::challenges(&mut socket).await?;
       let dialer_serai_validator =
@@ -170,7 +170,7 @@ impl<S: 'static + Send + Unpin + AsyncRead + AsyncWrite> InboundConnectionUpgrad
 impl<S: 'static + Send + Unpin + AsyncRead + AsyncWrite> OutboundConnectionUpgrade<S>
   for OnlyValidators
 {
-  type Output = (PeerId, Encrypted<S>);
+  type Output = (PeerId, Channel<S>);
   type Error = io::Error;
   type Future = Pin<Box<dyn Send + Future<Output = Result<Self::Output, Self::Error>>>>;
 
@@ -180,7 +180,7 @@ impl<S: 'static + Send + Unpin + AsyncRead + AsyncWrite> OutboundConnectionUpgra
     _info: <Self as UpgradeInfo>::Info,
   ) -> <Self as OutboundConnectionUpgrade<S>>::Future {
     Box::pin(async move {
-      let mut socket = Encrypted::new::<TokioSpawnBlocking>(OsRng, true, socket).await?;
+      let mut socket = Channel::new::<TokioSpawnBlocking>(OsRng, true, socket).await?;
       let shared_secret = Zeroizing::new(*socket.shared_secret());
       let (our_challenge, listener_challenge) = OnlyValidators::challenges(&mut socket).await?;
       let listener_serai_validator =

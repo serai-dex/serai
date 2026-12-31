@@ -1,114 +1,300 @@
-# Transport Encryption
+# Squeaky Bike
 
-This module offers encryption and authentication over a transport. The
-authentication property is _solely_ that the message is from someone with
-knowledge of the shared secret and that the message has not been tampered with.
-This prevents a man-in-the-middle from tampering with messages or replacing the
-connected-to party without it being detected.
+Squeaky Bike is a channel encryption protocol which protects messages from
+third parties.
 
-The primary goal of this is to prevent a man-in-the-middle from tampering, Any
-consumers which require a message be encrypted SHOULD independently apply
-encryption with the necessary properties. Any consumers which require
-authentication of a message's origin MUST independently apply a method of
-message authentication.
+### Motivation
 
-This transport intends to offer 128 bits of computational security, with any
-statistical security, correctness parameters set equivalently. For post-quantum
-protocols, NIST's definition of Level I (paraphrased, as computationally secure
-as AES-128 in a certain model) is considered to be _equivalent_ to a 128-bit
-computational security parameter.
+In late 2026, the security of 256-bit elliptic curves came into question
+_even in the pre-quantum setting_. The popular
+[Noise Protocol](https://noiseprotocol.org) defined only
+[x25519 and x448](https://www.rfc-editor.org/rfc/rfc7748.html) key exchanges,
+while [`snow`](https://docs.rs/snow/0.10.3/snow) only supported
+256-bit-elliptic-curve key exchanges. While the Noise Protocol did announce the
+upcoming specification of support for ML-KEM,
 
-At this time,
+- ML-KEM is alleged to be encumbered by patents, licensed as standardized.
+- This was not immediately available.
 
-- A 448-bit elliptic curve is used, where this is only expected to provide
-  128-bit security. This assumes the (at the time of writing) speculation that
-  384-bit elliptic curves only offer 128-bits of security, even in a classical
-  setting. A 384-bit elliptic curve is not used due to the efficiency of the
-  chosen 448-bit elliptic curve key exchange (x448), and for further margin
-  against improved cryptanalysis.
+In response, development of Squeaky Bike began to provide a simple protocol
+with support for stronger key exchanges. This was with the following goals:
 
-- BIKE is used with the parameters submitted to NIST for a target of 192-bit
-  security, where this is only expected to provide 128-bit security. This is
-  due to the [following analysis](https://eprint.iacr.org/2025/153) which
-  showed the submitted parameters to not meet the target
-  Decoding Failure Rate (DFR) and for further margin against the alleged
-  immaturity of such analyses of BIKE's DFR.
+- Achieve at least 128-bit computational security, with at least 128-bit
+  statistical and correctness parameters (as relevant). For post-quantum
+  protocols, NIST's definition of Level I (paraphrased, as computationally
+  secure as AES-128 in a certain model) is considered to be _equivalent_ to
+  (and interchangeably referred to as) a 128-bit computational security
+  parameter.
+- Achieve _authentication_, preventing a man-in-the-middle from tampering with
+  an established connection.
+- Achieve _confidentiality_, encrypting messages such that third parties learn
+  nothing about their contents.
+- Achieve _indistinguishability_ such that the bytes sent by Squeaky Bike are
+  indistinguishable from a random sample from the uniform distribution.
 
-- A 256-bit encryption key is used.
+The last goal is not achieved by the Noise Protocol _in practice_, as while it
+does mention [Elligator](https://eprint.iacr.org/2013/325) _can_ be applied,
+this is not concretely specified nor required.
 
-- A 128-bit Message authentication Code (MAC) is used.
+The following properties were set as non-goals:
 
-The bytes of each packet from this transport attempt to be indistinguishable
-from random. If the bytes of a packet from this transport _can_ be
-distinguished from random, with less than 128 bits of work, it will be
-considered a bug but with _no impact to security_. The offering of packets
-indistinguishable from random is solely presented on a good faith, best effort
-basis.
+- Support for static keys. If a party wants to confirm their presence in a
+  channel with a long-lived key, they should sign the channel _after_ the
+  handshake has been performed ('channel binding').
+- Support for multiple methods ('patterns') of handshaking.
+- Support for negotiating the cryptography in use. The cryptography is fixed to
+  a single ciphersuite intended to be reasonable but still comprehensive.
+- Support for unreliable/unordered transports (such as UDP).
+- Defense against traffic flow analysis (the timing and rate of packets).
+- Confidentiality and indistinguishability into the indefinite future. The
+  128-bit security target does not leave margin against cryptanalysis, and the
+  key exchange does not attempt to be secure upon just one of as many
+  assumptions as possible.
 
-### Methodology
+### Key Exchange
 
-When a connection is made, the dialer creates an ephemeral x448 private key
-whose corresponding public key can have the inverse of the Elligator 2 map
-applied. The encoding of this public key is statistically indistinguishable
-from uniform due to the methodology from the
-[`minimal-ed448`](https://docs.rs/minimal-ed448) crate, while the key exchange
-itself is otherwise x448 as standardized in
-[RFC 7748](https://www.rfc-editor.org/rfc/rfc7748.html). The dialer also
-creates an ephemeral BIKE key pair. The encoding of this encapsulation key is
-_computationally_ indistinguishable from uniform due to the methodology from
-the [`bike`](https://docs.rs/bike) crate, while the key encapsulation itself is
-otherwise BIKE as specified in its
-[last submission in NIST](
-  https://bikesuite.org/files/v5.2/BIKE_Spec.2024.10.10.1.pdf
-).
-
-The dialer sends the indistinguishably encoded x448 public key concatenated
-with the indistinguishably encoded BIKE encapsulation key to the listener,
-padded with random bytes to the length of a multiple of a packet's length.
-
-The listener receives the dialer's public key and encapsulation key, before
-sampling their own ephemeral x448 private key whose corresponding public key
-can have the inverse of the Elligator 2 map applied. They also encapsulate a
-randomly-sampled ephemeral key with the dialer's encapsulation key. The
-encoding of this encapsulation is _computationally_ indistinguishable from
-uniform due to the methodology from the [`bike`](https://docs.rs/bike) crate.
-
-The listener sends the indistinguishably encoded x448 public key concatenated
-with the indistinguishably encoded BIKE encapsulation to the listener, padded
-with random bytes to the length of a multiple of a packet's length.
-
-The shared secret is the Blake2b-512 hash of the concatenation of:
-
-- the dialer's key-exchange bytes
-- listener's key-exchange bytes
-- the x448 shared key
-- the BIKE encapsulated key
-
-This is approximate to the
+Squeaky Bike uses a hybrid key exchange following the methodology of the
 [UG hybrid framework from the CFRG draft for hybrid key exchanges](
   https://www.ietf.org/archive/id/draft-irtf-cfrg-hybrid-kems-12.html#name-ug-framework-universal-comb
 ),
 the security of which was analyzed in
 [StarFortress: Hybrid KEMs with Diffie-Hellman Inlining](
   https://eprint.iacr.org/2026/125
-) by Deirdre Connolly and Paul Grubbs.
+).
+
+#### x448 (with Elligator 2)
+
+The [x448](https://www.rfc-editor.org/rfc/rfc7748.html) key exchange is
+performed largely as specified. However, public keys are mapped to be
+_statistically close to uniform bytes_ via the methodology described by the
+[`minimal-ed448` crate](https://docs.rs/minimal-ed448).
+
+We consider the contribution of this key exchange with regards to the
+Strong Diffie-Hellman (SDH) problem, as defined within
+[X-Wing: The Hybrid KEM You've Been Looking For](
+  https://eprint.iacr.org/2024/039
+), for the relevant subgroup of Curve448.
+
+It is expected to provide confidentiality against adversaries for which the
+SDH problem requires more than 128 bits of computation to solve.
+
+The indistinguishability of this key exchange does not require the SDH problem
+to be hard (and we do not assume it is). Its encodings are statistically close
+to uniform except with negligible probability $2^{-224}$.
+
+This key exchange is perfectly correct.
+
+##### Rationale
+
+We assume the speculation (at the time of writing) 384-bit elliptic curve that
+384-bit elliptic curves offer at most 128-bits of security
+(even in a pre-quantum setting) is true. x448 was specifically chosen for:
+
+- its efficient arithmetic
+- its standardization by the IRTF and widespread recognition
+- the applicability of Elligator 2
+- further margin against improved cryptanalysis
+
+To quote
+[Ed448-Goldilocks, a new elliptic curve](https://eprint.iacr.org/2015/625.pdf),
+
+> It is tempting to suggest a 384- and a 521-bit curve to match the existing
+> NIST and Brainpool sizes. But there is really no need to have an “overkill”
+> curve and a “more overkill” curve: users will just use one and not the other.
+
+While we do not consider Curve448 "overkill", we do avoid the decision between
+whether 384-bit elliptic curves are sufficient or if we should use a 512-bit
+elliptic curve by choosing a 448-bit elliptic curve.
+
+#### BIKE
+
+[BIKE](https://bikesuite.org/files/v5.2/BIKE_Spec.2024.10.10.1.pdf) is
+performed as specified, except for the following modifications:
+
+- The SLEEK-LT 128-2-128 parameters from
+  [SLEEK: Sparse Quasi-Cyclic Codes with Closed-Form DFR Key Encapsulation](
+    https://eprint.iacr.org/2026/2512
+  )
+  are used. These _can_ be considered BIKE parameters, with the `threshold`
+  function defined within the BIKE specification replaced by
+  `[th_1, th_2, th_3][i]`.
+
+- Encapsulation keys and encapsulations are encoded with the methodology
+  described by the [`bike`](https://docs.rs/bike) crate.
+
+We consider the contribution of this key exchange with regards to the
+(2, 1)-Computational Quasi-Cyclic Syndrome Decoding ((2, 1)-CQCSD) problem,
+(2, 1)-Decisional Quasi-Cyclic Syndrome Decoding ((2, 1)-DQCSD) problem, and
+the (2, 1)-Decisional Quasi-Cyclic Codeword Finding ((2, 1)-DQCCF) problem.
+
+It is expected to provide confidentiality against adversaries for which the
+(2, 1)-CQCSD and (2, 1)-DQCCF problems require more than 128 bits of
+computation to solve.
+
+The indistinguishability of this key exchange
+(and therefore a Squeaky Bike handshake) does require the
+(2, 1)-DQCSD and (2, 1)-DQCCF problems to be hard.
+
+This key exchange is correct except with negligible probability $2^{-128}$.
+
+##### Rationale
+
+Unfortunately, among post-quantum key exchanges, there does not appear to be an
+option which is _statistically_ indistinguishable from uniform bits. While
+[NTRU _can_ have encapsulation keys statistically close to uniform](
+  https://www.iacr.org/archive/eurocrypt2011/66320027/66320027
+), the encapsulations would still only be indistinguishable from uniform under
+a computational assumption. This _may_ (in practice) be related to the
+prevalence of key encapsulation methods instead of non-interactive key
+exchanges.
+
+For the two methods of post-quantum non-interactive key exchanges,
+
+- [Isogenies lack a mapping from uniform bits without revealing their ring](
+    https://eprint.iacr.org/2022/518
+  )
+- Learning With Errors is only computationally hard to distinguish from
+  uniform, not statistically close to uniform
+
+This leaves us to consider post-quantum key exchanges which are
+_computationally_ indistinguishable from uniform.
+
+[Kemeleon](https://eprint.iacr.org/2024/1086) and
+[Kopis](https://eprint.iacr.org/2026/2268) are key encapsulation methods with
+the explicit intent of being indistinguishable from uniform. Unfortunately,
+they're built around/derived from Kyber/Saber
+(each alleged to be encumbered by patents).
+
+From [Anonymity of NIST PQC Round 3 KEMs](https://eprint.iacr.org/2021/1323),
+the premises for NTRU and NTRU LPrime being indistinguishable from uniform were
+not preferred. HQC('s 192-bit parameter set) and BIKE were proven
+indistinguishable from uniform under assumptions believed to be reasonable
+however. As HQC is alleged to be encumbered by patents, focus shifted to BIKE
+which is notable for its relatively small encapsulations and fast
+encapsulating.
+
+BIKE, as submitted to NIST as a candidate for standardization, was more
+incorrect than expected.
+[Efficient QC-MDPC Cryptosystems with Bounded Decoding Failure Rate](
+  https://eprint.iacr.org/2025/1043
+) discussed
+"Niederreiter-style post quantum systems based on QC-MDPC codes, such as BIKE",
+where the described scheme does overlap with BIKE (for the right parameters).
+The only functional change required was the replacement of the `threshold`
+function, but BIKE allows for different decoders
+(per section 4.2.1 of its specification). This work bounded the scheme's
+incorrectness, resolving the ability to confidently choose parameters.
+
+More recently,
+[SLEEK: Sparse Quasi-Cyclic Codes with Closed-Form DFR Key Encapsulation](
+  https://eprint.iacr.org/2026/2512
+) was published by an overlapping set of authors. This work continues to
+discuss the prior Niederreiter-style key encapsulation from QC-MDPC codes,
+further optimizing the decoder and providing parameters with bounded
+incorrectness. The SLEEK-LT 128-2-128 parameters are used by Squeaky Bike.
+
+Alternatively, if we relaxed our correctness requirements, SLEEK-E could be
+used. While our keys are ephemeral (E), not long term (LT), we still expect the
+handshake to be correct if the participants are honest except in statistically
+negligible cases. This prevents questioning if a handshake failed due to an
+unlikely (instead of statistically negligible) circumstance or due to the
+peer's misbehavior. Additionally, the bandwidth of the two schemes is
+approximate, with the notable benefit being to decapsulation time
+(which isn't the priority here).
+
+We refer to the key exchange as BIKE, despite using the parameters from SLEEK,
+for a few reasons:
+
+- We solely discuss the $n_0 = 2$ case of SLEEK, as in the case of BIKE. This
+  balances the sizes of the encapsulation keys and the encapsulations.
+- The implementation of SLEEK for $n_0 = 2$ is quickly derived from an
+  implementation of BIKE.
+- BIKE is recognized as a (former) candidate for standardization with
+  associated discussions, research, and existing implementations. We wish to
+  associate with that, even if BIKE was 'just' one specific proposal for
+  Niederreiter-style key encapsulation from QC-MDPC codes, and this is
+  technically a distinct scheme.
+- It is BIKE's submission to NIST which is the basis for the exact behavior of
+  the implementation.
+
+That does not change the deployed design, and its efficiency, is thanks to
+those who successfully bound the scheme's failure rate and/or authored SLEEK:
+
+- Alessandro Annechini
+- Alessandro Barenghi
+- Marco Gianvecchio
+- Gerardo Pelosi
+- Simone Perriello
+
+along with the many others who worked on, and continued to work on,
+Niederreiter-style key encpasulation with QC-MDPC codes. This, of course, also
+includes the BIKE team:
+
+- Nicolas Aragon
+- Paulo L. Barreto
+- Slim Bettaieb
+- Loïc Bidoux
+- Olivier Blazy
+- Jean-Christophe Deneuville
+- Philippe Gaborit
+- Santosh Ghosh
+- Shay Gueron
+- Tim Güneysu
+- Carlos Aguilar Melchor
+- Rafael Misoczki
+- Edoardo Persichetti
+- Jan Richter-Brockmann
+- Nicolas Sendrier
+- Jean-Pierre Tillich
+- Valentin Vasseur
+- Gilles Zémor
+
+### Encryption
+
+The confidentiality and indistinguishability of packets is achieved via their
+encryption with ChaCha20, as standardized in
+[RFC 8439](https://www.rfc-editor.org/rfc/rfc8439.html). Its nonce is a simple
+counter incremented for each packet encrypted or decrypted, hence our lack of
+support for unreliable/unordered transports.
+
+### Authentication
+
+Message authentication is via HMAC, as specified in
+[RFC 2104](https://www.rfc-editor.org/rfc/rfc2104.html), with Blake2b-256.
+The usage of HMAC-Blake2b-256 is identical to the specified usage of Poly1305
+within RFC 8439, except only the ciphertext is hashed (without additional
+authenticated data, padding, or suffixing lengths). The output is then
+truncated to 128 bits.
+
+#### Rationale
+
+While Poly1305 is traditionally used with ChaCha20, it only targets up to
+106-bit security (which is less than our requirements). In the future,
+[SipHash-2-4-128](https://github.com/veorq/SipHash) is planned to be adopted
+instead, but this requires an implementation ready for cryptographic use.
+
+### Handshake
+
+When a connection is made, the dialer samples their public key and encapsulation
+key. The dialer sends the concatenated indistinguishable-from-uniform encodings
+of their public key and encapsulation key to the listener, padded with random
+bytes to the smallest sufficient multiple of a packet's length.
+
+The listener receives the dialer's public key and encapsulation key before
+sampling their own public key and encapsulating a freshly sampled key. The
+listener sends the concatenated indistinguishable-from-uniform encodings of
+their public key and the encapsulation to the dialer, padded with random bytes
+to the smallest sufficient multiple of a packet's length.
+
+The output shared secret is the Blake2b-512 hash of the concatenation of:
+
+- the dialer's key-exchange bytes
+- the listener's key-exchange bytes
+- the x448 shared secret
+- the BIKE encapsulated key
 
 The first half of the digest is used as the encryption key for the dialer's
 messages, the second half as the encryption key for the listener's.
-
-Encryption is performed via via ChaCha20 as standardized in
-[RFC 8439](https://www.rfc-editor.org/rfc/rfc8439.html). Its nonce is a simple
-counter incremented for each packet encrypted or decrypted. This does mean the
-underlying transport MUST be in-order without packet loss.
-
-Message authentication is achieved not via Poly1305 but via HMAC, as specified
-in [RFC 2104](https://www.rfc-editor.org/rfc/rfc2104.html), with Blake2b-256.
-This decision was made due to Poly1305 targeting only up to 106-bit security.
-The usage of HMAC-Blake2b-256 is identical to the specified usage of Poly1305
-within RFC 8439, except only the ciphertext is hashed (without additional
-authenticated data, padding, or suffixing lengths). In the future,
-[SipHash-2-4-128](https://github.com/veorq/SipHash) is planned to be adopted
-instead, but this requires an implementation ready for cryptographic use.
 
 ### Packets
 
@@ -127,13 +313,14 @@ The "Padding" field is the dynamically-sized padding to ensure the packet is
 The `len(Message)` field is the 2-byte little-endian encoding of
 `len(Message)`, where `1 <= len(Message) <= 1006`.
 
-The entire packet (except the MAC field) is encrypted with ChaCha20. The MAC
-field is set to the result of applying HMAC-Blake2b-256 to the ciphertext, with
-the output truncated to 16 bytes.
+The entire packet, except the MAC field, is encrypted in place. The MAC field
+is set to the result of authenticating the encrypted bytes.
 
-### Flow
+### Implementation
 
-The implementation wraps a transport and double-buffers IO.
+The implementation wraps a 'socket',
+`S: futures_io::AsyncRead + futures_io::AsyncWrite`,
+ and double-buffers IO.
 
 - One buffer is used for bytes from the socket.
 - One buffer is used for the plaintext messages.
@@ -148,3 +335,17 @@ packet is created and sent across the underlying socket.
 Once 1 KiB (one packet) has been read, its MAC is checked, and the plaintext is
 decrypted. The length of the padding is checked before the "Message" field is
 yielded as the packet's plaintext.
+
+### Security Issues
+
+This library is maintained under the
+[Serai](https://github.com/serai-dex/serai) project. Security issues with the
+design of Squeaky Bike, or this library's implementation of it, may be
+submitted as detailed in their
+[security policy](https://github.com/serai-dex/serai/tree/next/SECURITY.md).
+
+The Serai project offers a bug bounty over some of its libraries. Security
+issues with Squeaky Bike _may_ be in-scope to it. While issues impacting a
+channel's indistinguishability will be considered security issues with
+Squeaky Bike, they will not be eligible for any bounties except possible
+good-will rewards at the maintainers' discretion.
