@@ -36,7 +36,7 @@ use L_K::{L, K};
 
 mod parameters;
 use parameters::RHO_BYTES;
-pub use parameters::{Parameters, P128, P192, P256};
+pub use parameters::{Parameters, Bike128, Bike192, Bike256, Abpp128, Abpp192, Abpp256};
 
 mod bytes;
 pub use bytes::{RingElementBytes as EncapsulationKeyBytes, EncapsulationBytes};
@@ -312,14 +312,26 @@ fn test_for_parameters<P: Parameters>() {
   }
 }
 #[test]
-fn p128() {
-  test_for_parameters::<P128>();
+fn bike128() {
+  test_for_parameters::<Bike128>();
 }
 #[test]
-fn p192() {
-  test_for_parameters::<P192>();
+fn bike192() {
+  test_for_parameters::<Bike192>();
 }
 #[test]
-fn p256() {
-  test_for_parameters::<P256>();
+fn bike256() {
+  test_for_parameters::<Bike256>();
+}
+#[test]
+fn abpp128() {
+  test_for_parameters::<Abpp128>();
+}
+#[test]
+fn abpp192() {
+  test_for_parameters::<Abpp192>();
+}
+#[test]
+fn abpp256() {
+  test_for_parameters::<Abpp256>();
 }

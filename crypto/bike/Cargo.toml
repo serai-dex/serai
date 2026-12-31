@@ -1,6 +1,6 @@
 [package]
 name = "bike"
-version = "0.0.1"
+version = "0.0.2"
 description = "Bit Flipping Key Encapsulation"
 license = "MIT"
 repository = "https://github.com/serai-dex/serai/tree/develop/crypto/bike"
