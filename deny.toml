@@ -83,7 +83,6 @@ exceptions = [
   { allow = ["AGPL-3.0-only"], name = "serai-coordinator-substrate" },
   { allow = ["AGPL-3.0-only"], name = "serai-coordinator-tributary" },
   { allow = ["AGPL-3.0-only"], name = "serai-coordinator-p2p" },
-  { allow = ["AGPL-3.0-only"], name = "serai-transport-encryption" },
   { allow = ["AGPL-3.0-only"], name = "serai-coordinator-libp2p-p2p" },
   { allow = ["AGPL-3.0-only"], name = "serai-coordinator" },
 

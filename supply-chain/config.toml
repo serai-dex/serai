@@ -677,6 +677,10 @@ first-party = false
 [policy."sp-weights:37.1.0@git:6daca3516aa92bd221aaa799c180b10bd4256ba2"]
 first-party = false
 
+[policy.squeaky-bike]
+audit-as-crates-io = false
+first-party = true
+
 [policy."std-shims:0.1.5"]
 audit-as-crates-io = false
 first-party = true

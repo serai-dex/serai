@@ -54,4 +54,4 @@ libp2p-swarm = { version = "0.48", default-features = false, features = ["tokio"
 log = { version = "0.4", default-features = false, features = ["std"] }
 serai-task = { path = "../../../common/task", version = "0.1" }
 serai-coordinator-p2p = { path = "../" }
-serai-transport-encryption = { path = "../encryption" }
+squeaky-bike = { path = "../../../crypto/squeaky-bike" }

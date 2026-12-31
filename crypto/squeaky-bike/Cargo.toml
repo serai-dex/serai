@@ -7,7 +7,7 @@ repository = "https://github.com/serai-dex/serai/tree/develop/coordinator/p2p/en
 authors = ["Luke Parker <lukeparker5132@gmail.com>"]
 keywords = []
 edition = "2024"
-publish = false
+rust-version = "1.89"
 
 [package.metadata.docs.rs]
 all-features = true
@@ -27,8 +27,8 @@ blake2 = { version = "0.11", default-features = false, features = ["zeroize"] }
 hmac = { version = "0.13", default-features = false, features = ["zeroize"] }
 chacha20 = { version = "0.10", default-features = false, features = ["zeroize", "cipher"] }
 
-minimal-ed448 = { path = "../../../crypto/ed448", default-features = false, features = ["std"] }
-bike = { path = "../../../crypto/bike", default-features = false }
+minimal-ed448 = { version = "0.5.0", path = "../ed448", default-features = false, features = ["std"] }
+bike = { version = "0.0.2", path = "../bike", default-features = false }
 
 pin-project-lite = { version = "0.2", default-features = false }
 futures-util = { version = "0.3", default-features = false, features = ["std", "io"] }
