@@ -42,16 +42,14 @@ impl<D: 'static + Send + Db, S: ScannerFeed> IndexTask<D, S> {
           // loop until the given start block is finalized
           match feed.latest_finalized_block_number().await {
             Ok(latest_finalized) => {
-              if latest_finalized >= start_block {
-                // Get the block from the chain
-                match feed.unchecked_block_header_by_number(start_block).await {
-                  Ok(block) => break block,
-                  Err(e) => {
-                    log::warn!("IndexTask couldn't fetch start block {start_block}: {e:?}");
-                  }
+              assert!(latest_finalized >= start_block, "IndexTask start block {start_block} is not yet finalized");
+              // Get the block from the chain
+              match feed.unchecked_block_header_by_number(start_block).await {
+                Ok(block) => break block,
+                Err(e) => {
+                  log::warn!("IndexTask couldn't fetch start block {start_block}: {e:?}");
                 }
               }
-              log::warn!("IndexTask start block {start_block} is not yet finalized");
             }
             Err(e) => {
               log::warn!("IndexTask couldn't fetch latest finalized block number: {e:?}");

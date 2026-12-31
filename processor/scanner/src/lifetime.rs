@@ -36,7 +36,7 @@ pub enum LifetimeStage {
 }
 
 /// The lifetime of the multisig, including various block numbers.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[cfg_attr(test, derive(Clone, Copy, PartialEq, Debug))]
 pub(crate) struct Lifetime {
   pub(crate) stage: LifetimeStage,
   pub(crate) block_at_which_reporting_starts: u64,

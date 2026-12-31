@@ -217,10 +217,15 @@ impl<S: ScannerFeed> ScannerGlobalDb<S> {
   }
   /// Fetch the active keys, as of the provided block.
   ///
-  /// The caller needs to be careful passing in a correct block number here.
-  /// Not all historical keys are kept in memory. If for example the scanner
-  /// has advanced to block ~1,000,000 across various tasks, we likely
-  /// won't have any active keys as of block 0.
+  /// This function panics if there are no active keys as of the provided block,
+  /// since it indicates the caller is using the function incorrectly.
+  /// Not all historical keys are kept in memory. If for example the scanner has
+  /// advanced to block ~1,000,000 across various tasks, we likely won't have
+  /// any active keys as of block 0 (the caller would get an incorrect result).
+  /// Even if there are active keys as of the provided block, it's not a
+  /// guarantee the caller is using the function correctly. E.g. it's possible
+  /// an older key that retired after the provided block has been dropped,
+  /// and for a newer key to exist.
   pub(crate) fn active_keys(
     getter: &impl Get,
     block_number: u64,
@@ -254,6 +259,7 @@ impl<S: ScannerFeed> ScannerGlobalDb<S> {
       });
     }
     assert!(keys.len() <= 2, "more than two keys active");
+    assert!(keys.len() > 0, "no active keys as of provided block {block_number}");
     Some(keys)
   }
 
