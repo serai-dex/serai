@@ -7,8 +7,6 @@ use sp_keystore::Keystore;
 use sp_timestamp::InherentDataProvider as TimestampInherent;
 use sp_consensus_babe::{SlotDuration, inherents::InherentDataProvider as BabeInherent};
 
-use sp_io::SubstrateHostFunctions;
-type SeraiHostFunctions = (SubstrateHostFunctions, serai_abi::SeraiHostFunctions);
 use sc_executor::{sp_wasm_interface::ExtendedHostFunctions, HeapAllocStrategy, WasmExecutor};
 
 use sc_client_api::BlockBackend as _;
@@ -30,7 +28,7 @@ use serai_runtime::RuntimeApi;
 mod proposer;
 use proposer::SeraiProposerFactory;
 
-use crate::rpc;
+use crate::{chain_spec::SeraiHostFunctions, rpc};
 
 #[cfg(not(feature = "runtime-benchmarks"))]
 pub(crate) type Executor = WasmExecutor<ExtendedHostFunctions<SeraiHostFunctions, ()>>;

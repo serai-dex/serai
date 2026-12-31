@@ -243,6 +243,8 @@ overflow-checks = false
 overflow-checks = false
 [profile.release.package."der:0.7"]
 overflow-checks = false
+[profile.release.package."der:0.8"]
+overflow-checks = false
 [profile.release.package."digest:0.10"]
 overflow-checks = false
 [profile.release.package."digest:0.11"]
@@ -287,9 +289,15 @@ overflow-checks = false
 overflow-checks = false
 [profile.release.package."md-5:0.10"]
 overflow-checks = false
+[profile.release.package."ml-dsa:0.1"]
+overflow-checks = false
+[profile.release.package."module-lattice:0.2"]
+overflow-checks = false
 [profile.release.package."p256:0.13"]
 overflow-checks = false
-[profile.release.package."pkcs8:0.10.2"]
+[profile.release.package."pkcs8:0.10"]
+overflow-checks = false
+[profile.release.package."pkcs8:0.11"]
 overflow-checks = false
 [profile.release.package."poly1305:0.9"]
 overflow-checks = false
@@ -330,6 +338,8 @@ overflow-checks = false
 [profile.release.package."signature:3"]
 overflow-checks = false
 [profile.release.package."spki:0.7"]
+overflow-checks = false
+[profile.release.package."spki:0.8"]
 overflow-checks = false
 [profile.release.package."sponge-cursor:0.1"]
 overflow-checks = false

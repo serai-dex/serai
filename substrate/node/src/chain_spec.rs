@@ -20,7 +20,7 @@ use sp_runtime::{
   traits::{Block as _, Header as _},
 };
 use sp_state_machine::BasicExternalities;
-use sp_io::SubstrateHostFunctions;
+pub type SeraiHostFunctions = (sp_io::SubstrateHostFunctions, serai_abi::SeraiHostFunctions);
 
 use serai_abi::{
   primitives::{prelude::*, crypto::SignedEmbeddedEllipticCurveKeys},
@@ -151,7 +151,7 @@ fn genesis(
 
   let mut ext = BasicExternalities::new_empty();
   let code_fetcher = WrappedRuntimeCode(bin.clone().into());
-  WasmExecutor::<SubstrateHostFunctions>::builder()
+  WasmExecutor::<SeraiHostFunctions>::builder()
     .build()
     .call(
       &mut ext,

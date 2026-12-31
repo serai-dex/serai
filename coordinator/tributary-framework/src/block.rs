@@ -472,7 +472,7 @@ impl<T: Transaction> Block<T> {
       this, some MUST be either for non-validators _or_ duplicates.
 
       We check this now as serialization of a block prefixes the slashes with their length, encoded
-      as a 16-bit integer. If this was violated, `ReadWrite::write` would return an error
+      as an 8-bit integer. If this was violated, `ReadWrite::write` would return an error
       _even when the writer was infallible_.
 
       We return it as `ExceededSizeLimit` under the argument that the amount of slashes exceeds the
