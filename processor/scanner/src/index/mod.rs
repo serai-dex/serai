@@ -39,10 +39,13 @@ impl<D: 'static + Send + Db, S: ScannerFeed> IndexTask<D, S> {
       let block = {
         let mut delay = Self::DELAY_BETWEEN_ITERATIONS;
         loop {
-          // loop until the given start block is finalized
+          // loop until we successfully get the start block from the daemon
           match feed.latest_finalized_block_number().await {
             Ok(latest_finalized) => {
-              assert!(latest_finalized >= start_block, "IndexTask start block {start_block} is not yet finalized");
+              assert!(
+                latest_finalized >= start_block,
+                "IndexTask start block {start_block} is not yet finalized"
+              );
               // Get the block from the chain
               match feed.unchecked_block_header_by_number(start_block).await {
                 Ok(block) => break block,

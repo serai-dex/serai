@@ -761,7 +761,7 @@ pub mod eventuality_tests {
     assert_eq!(next_to_check, starting_finishing_block);
     let activated_keys = ScannerGlobalDb::<S>::active_keys(&temp_db, next_to_check).unwrap();
     assert_eq!(activated_keys.len(), 2);
-      let activated_start_key = activated_keys.iter().find(|k| k.key == start_key).unwrap();
+    let activated_start_key = activated_keys.iter().find(|k| k.key == start_key).unwrap();
     let activated_next_key = activated_keys.iter().find(|k| k.key == next_key).unwrap();
     assert_eq!(activated_start_key.stage, LifetimeStage::Finishing);
     assert_eq!(activated_next_key.stage, LifetimeStage::Active);
