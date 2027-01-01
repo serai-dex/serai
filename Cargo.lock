@@ -4724,6 +4724,7 @@ dependencies = [
 name = "multiexp"
 version = "0.5.2"
 dependencies = [
+ "bitvec",
  "dalek-ff-group",
  "ff",
  "group",
