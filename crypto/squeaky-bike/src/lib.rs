@@ -26,13 +26,17 @@ use kem::{SharedSecret, KemPacket, Kem};
 mod siphash;
 
 mod encryption;
-use encryption::{EncryptionKey, Encryption};
+use encryption::{EncryptionKey, Encryption, EncryptionError};
 
 type PacketSize = U1024;
 const PACKET_SIZE_USIZE: usize = <PacketSize as Unsigned>::USIZE;
 type LenEncoding = <[u8; 2] as AssocArraySize>::Size;
 type MacLen = U16;
-type UsablePacketSize = Diff<Diff<PacketSize, MacLen>, LenEncoding>;
+type MessageSize = Diff<Diff<PacketSize, MacLen>, LenEncoding>;
+
+fn encryption_to_io_error(EncryptionError: EncryptionError) -> io::Error {
+  io::Error::other("cryptography failure (opaque)")
+}
 
 pin_project_lite::pin_project! {
   /// A Squeaky Bike channel.
@@ -94,16 +98,15 @@ impl<S: Unpin + AsyncRead + AsyncWrite> Channel<S> {
 
     let (dialer, listener): (&EncryptionKey, &EncryptionKey) =
       shared_secret.split_ref::<<EncryptionKey as AssocArraySize>::Size>();
-    let dialer = Encryption::new(
-      dialer,
-      if is_dialer { <PacketSize as Unsigned>::U16 } else { 0 },
-      if is_dialer { 0 } else { <UsablePacketSize as Unsigned>::U16 },
-    );
-    let listener = Encryption::new(
-      listener,
-      if is_dialer { 0 } else { <PacketSize as Unsigned>::U16 },
-      if is_dialer { <UsablePacketSize as Unsigned>::U16 } else { 0 },
-    );
+    let mut dialer = Encryption::new(dialer);
+    let mut listener = Encryption::new(listener);
+    if is_dialer {
+      dialer.packet_progress = <PacketSize as Unsigned>::U16;
+      listener.message_progress = <MessageSize as Unsigned>::U16;
+    } else {
+      dialer.message_progress = <MessageSize as Unsigned>::U16;
+      listener.packet_progress = <PacketSize as Unsigned>::U16;
+    }
 
     Ok(Self { is_dialer, shared_secret, dialer, listener, transport })
   }
@@ -182,7 +185,7 @@ impl<S: AsyncRead> Channel<S> {
         Poll::Ready(Err(e)) => Err(e)?,
       };
       if read_len > remaining.len() {
-        encryption.invalidate();
+        let EncryptionError = encryption.invalidate();
         Err(io::Error::other("read more bytes than in buffer"))?;
       }
       encryption.packet_progress += u16::try_from(read_len).unwrap();
@@ -192,7 +195,7 @@ impl<S: AsyncRead> Channel<S> {
     if (!encryption.packet_in_progress()) &&
       (usize::from(encryption.message_progress) == encryption.message.len())
     {
-      encryption.decrypt_now()?;
+      let () = encryption.decrypt_now().map_err(encryption_to_io_error)?;
     }
 
     let mut scheduled_wake_up = poll_read_scheduled_wake_up;
@@ -289,7 +292,7 @@ impl<S: AsyncWrite> Channel<S> {
         Poll::Ready(Err(e)) => Err(e)?,
       };
       if written_len > remaining.len() {
-        encryption.invalidate();
+        let EncryptionError = encryption.invalidate();
         Err(io::Error::other("wrote more bytes than in buffer"))?;
       }
       encryption.packet_progress += u16::try_from(written_len).unwrap();
@@ -299,7 +302,7 @@ impl<S: AsyncWrite> Channel<S> {
     if (!encryption.packet_in_progress()) &&
       (usize::from(encryption.message_progress) == encryption.message.len())
     {
-      encryption.encrypt_now()?;
+      let () = encryption.encrypt_now().map_err(encryption_to_io_error)?;
     }
 
     let mut scheduled_wake_up = poll_write_scheduled_wake_up;
@@ -384,7 +387,7 @@ impl<S: AsyncWrite> AsyncWrite for Channel<S> {
       (false, true) => {
         match encryption.encrypt_now() {
           Ok(()) => {}
-          Err(e) => return Poll::Ready(Err(e)),
+          Err(e) => return Poll::Ready(Err(encryption_to_io_error(e))),
         }
         cx.waker().wake_by_ref();
         Poll::Pending

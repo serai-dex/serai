@@ -38,10 +38,12 @@ impl State {
 /// SipHash-C-D-128
 ///
 /// This MUST NOT be called with an empty input.
-pub(super) fn hash<const C: usize, const D: usize>(
-  key: (u64, u64),
-  mut bytes: &[u8],
-) -> (u64, u64) {
+pub(super) fn hash<const C: usize, const D: usize>(key: &[u8; 16], mut bytes: &[u8]) -> [u8; 16] {
+  let key = key.split_at(8);
+  let key = (
+    u64::from_le_bytes(*key.0.as_array().unwrap()),
+    u64::from_le_bytes(*key.1.as_array().unwrap()),
+  );
   let mut state = State::INIT;
   state.v0 ^= key.0;
   state.v1 ^= key.1;
@@ -74,8 +76,8 @@ pub(super) fn hash<const C: usize, const D: usize>(
   for _ in 0 .. D {
     state.round();
   }
-
-  let result_0 = state.v0 ^ state.v1 ^ state.v2 ^ state.v3;
+  let mut result = [0; 16];
+  result[.. 8].copy_from_slice(&(state.v0 ^ state.v1 ^ state.v2 ^ state.v3).to_le_bytes());
 
   // https://github.com/veorq/SipHash/blob/32d067603b93b47828700880649198e0bfbbcffa
   //   /siphash.c#L175-L181
@@ -83,9 +85,9 @@ pub(super) fn hash<const C: usize, const D: usize>(
   for _ in 0 .. D {
     state.round();
   }
-  let result_1 = state.v0 ^ state.v1 ^ state.v2 ^ state.v3;
+  result[8 ..].copy_from_slice(&(state.v0 ^ state.v1 ^ state.v2 ^ state.v3).to_le_bytes());
 
-  (result_0, result_1)
+  result
 }
 
 #[test]
@@ -111,12 +113,15 @@ fn hmac_blake2b_comparison() {
   }
   std::println!("HMAC<Blake2b256> {}ms", start.elapsed().as_millis());
 
-  let mac_key = (OsRng.next_u64(), OsRng.next_u64());
+  let mut mac_key = [0; 16];
+  OsRng.fill_bytes(&mut mac_key);
   let start = Instant::now();
   for _ in 0 .. 1_000_000 {
-    let mac =
-      hash::<2, 4>(core::hint::black_box(mac_key), &core::hint::black_box(packet)[.. (1_024 - 16)]);
-    let _ = core::hint::black_box((mac.0.to_le_bytes(), mac.1.to_le_bytes()));
+    let mac = hash::<2, 4>(
+      core::hint::black_box(&mac_key),
+      &core::hint::black_box(packet)[.. (1_024 - 16)],
+    );
+    let _ = core::hint::black_box(mac);
   }
   std::println!("SipHash-2-4-128 {}ms", start.elapsed().as_millis());
 }
@@ -196,16 +201,11 @@ fn vectors() {
   for i in 0 .. 16 {
     key[usize::from(i)] = i;
   }
-  let key = (
-    u64::from_le_bytes(key[.. 8].try_into().unwrap()),
-    u64::from_le_bytes(key[8 ..].try_into().unwrap()),
-  );
 
   let mut input = [0; 64];
   for i in 0 .. 64 {
     input[usize::from(i)] = i;
-    let output = hash::<2, 4>(key, &input[.. usize::from(i)]);
-    assert_eq!(&VECTORS_128[usize::from(i)][.. 8], &output.0.to_le_bytes());
-    assert_eq!(&VECTORS_128[usize::from(i)][8 ..], &output.1.to_le_bytes());
+    let output = hash::<2, 4>(&key, &input[.. usize::from(i)]);
+    assert_eq!(VECTORS_128[usize::from(i)], output);
   }
 }

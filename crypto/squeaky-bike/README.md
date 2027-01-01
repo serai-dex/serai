@@ -251,17 +251,16 @@ includes the BIKE team:
 
 ### Encryption
 
-The confidentiality and indistinguishability of packets is achieved via their
-encryption with ChaCha20, as standardized in
-[RFC 8439](https://www.rfc-editor.org/rfc/rfc8439.html). Its nonce is a simple
-counter incremented for each packet, hence our lack of support for
-unreliable/unordered transports.
+The confidentiality and indistinguishability of packets is achieved with
+ChaCha20, as standardized in
+[RFC 8439](https://www.rfc-editor.org/rfc/rfc8439.html).
 
-ChaCha20's first output block is reserved for authentication. Packets are
-encrypted/decrypted via XOR'ing the output starting from the _second_ output
-block with the plaintext/ciphertext. This methodology is as specified in
-[RFC 8439](https://www.rfc-editor.org/rfc/rfc8439.html) for ChaCha20's usage
-with the Poly1305 Message Authentication Code (though we do not use Poly1305).
+We associate a 128-bit counter with each ChaCha20 encryption key. The
+least significant 32 bits determine the ChaCha20 _block_. The little-endian
+encoding of the remaining 96 bits form the _nonce_. The counter is incremented
+for each block of ChaCha20 output consumed. If the counter overflows, the
+channel MUST close without encrypting/decrypting any further packets. This
+would require the channel to have consumed $2^{128}$ ChaCha20 blocks.
 
 ### Authentication
 
@@ -279,9 +278,6 @@ follows:
   the 64-bit little-endian encoding of `v0 ^ v1 ^ v2 ^ v3`](
     https://github.com/veorq/SipHash/blob/32d067603b93b47828700880649198e0bfbbcffa//siphash.c#L175-L182
   )
-
-The first output block from ChaCha20's first 16 bytes are used as SipHash's
-key.
 
 ### Handshake
 
@@ -304,9 +300,7 @@ The output shared secret is the Blake2b-512 hash of the concatenation of:
 - the BIKE encapsulated key
 
 The first half of the digest is used as the encryption key for the dialer's
-packets, the second half as the encryption key for the listener's. The dialer's
-packets use a distinct counter than the listener's packets when determining the
-nonce to encrypt with.
+packets, the second half as the encryption key for the listener's.
 
 ### Packets
 
@@ -325,8 +319,24 @@ The "Padding" field is the dynamically-sized padding to ensure the packet is
 The `len(Message)` field is the 2-byte little-endian encoding of
 `len(Message)`, where `1 <= len(Message) <= 1006`.
 
-The entire packet, except the MAC field, is encrypted in place. The MAC field
-is set to the result of authenticating the encrypted bytes.
+Encryption is:
+
+- Set the SipHash key to the first 16 bytes of output from ChaCha20
+- XOR the packet, excluding its MAC field, with the rest of the ChaCha20 output
+- Set the MAC field to the SipHash of the packet, excluding its MAC field
+
+Decryption is:
+
+- Set the SipHash key to the first 16 bytes of output from ChaCha20
+- Set the MAC field to the SipHash of the packet, excluding its MAC field
+- XOR the packet, excluding its MAC field, with the rest of the ChaCha20 output
+
+Each packet consumes 16 blocks of output from the relevant
+ChaCha20 encryption key.
+
+If any MAC field is not equal to the expected value, the packet's message
+MUST NOT be yielded by the channel, and the channel MUST NOT yield _any_
+further messages.
 
 ### Implementation
 
@@ -347,6 +357,9 @@ packet is created and sent across the underlying socket.
 Once 1 KiB (one packet) has been read, its authentication is checked, and the
 plaintext is decrypted. The length of the padding is checked before the
 "Message" field is yielded as the packet's plaintext.
+
+The cryptography runs in time independent of the secret data unless otherwise
+stated.
 
 ### Security Issues
 
