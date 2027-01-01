@@ -41,3 +41,7 @@ jobs:
           find ./crypto -name "Cargo.toml" | while IFS="\n" read -r manifest; do
             cargo test --all-features --manifest-path $manifest
           done
+          # On x86(-64) CPUs, test BIKE with the intrinsics for the current CPU
+          if [ $(uname -m | head -c3) = "x86" ]; then
+            RUSTFLAGS="-Ctarget-cpu=native" cargo test --all-features -p bike
+          fi

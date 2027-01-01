@@ -1032,6 +1032,8 @@ checksum = "32637268377fc7b10a8c6d51de3e7fba1ce5dd371a96e342b34e6078db558e7f"
 name = "bike"
 version = "0.0.2"
 dependencies = [
+ "aes",
+ "base16ct 1.0.0",
  "crypto-bigint 0.7.12",
  "getrandom 0.4.4",
  "hybrid-array",

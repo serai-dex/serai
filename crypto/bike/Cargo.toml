@@ -26,5 +26,7 @@ shake = { version = "0.1", default-features = false, features = ["zeroize"] }
 
 [dev-dependencies]
 getrandom = { version = "0.4", default-features = false, features = ["sys_rng"] }
+aes = { version = "0.9", default-features = false }
+base16ct = { version = "1", default-features = false }
 
 [features]
