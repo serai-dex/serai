@@ -23,6 +23,8 @@ use futures_util::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _}
 mod kem;
 use kem::{SharedSecret, KemPacket, Kem};
 
+mod siphash;
+
 mod encryption;
 use encryption::{EncryptionKey, Encryption};
 

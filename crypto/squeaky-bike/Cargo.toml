@@ -21,10 +21,10 @@ rand_core = { version = "0.6", default-features = false }
 rand_core_10 = { package = "rand_core", version = "0.10", default-features = false }
 
 subtle = { version = "2.5", default-features = false, features = ["const-generics"] }
+ctutils = { version = "0.4.9", default-features = false }
 zeroize = { version = "1.5", default-features = false }
 hybrid-array = { version = "0.4", default-features = false, features = ["zeroize"] }
 blake2 = { version = "0.11", default-features = false, features = ["zeroize"] }
-hmac = { version = "0.13", default-features = false, features = ["zeroize"] }
 chacha20 = { version = "0.10", default-features = false, features = ["zeroize", "cipher"] }
 
 minimal-ed448 = { version = "0.5.0", path = "../ed448", default-features = false, features = ["std"] }
@@ -32,3 +32,7 @@ bike = { version = "0.0.2", path = "../bike", default-features = false }
 
 pin-project-lite = { version = "0.2", default-features = false }
 futures-util = { version = "0.3", default-features = false, features = ["std", "io"] }
+
+[dev-dependencies]
+rand_core = { version = "0.6", default-features = false, features = ["getrandom"] }
+hmac = { version = "0.13", default-features = false, features = ["zeroize"] }

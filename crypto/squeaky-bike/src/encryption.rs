@@ -11,12 +11,8 @@ use chacha20::{
 };
 pub(super) use chacha20::Key as EncryptionKey;
 
-use blake2::{digest::array::typenum::U32, Blake2b256};
-use hmac::{KeyInit as _, Mac, SimpleHmac};
-
 use crate::{PacketSize, LenEncoding, MacLen, UsablePacketSize};
 
-type MacKey = [u8; 32];
 const LEN_ENCODING_USIZE: usize = <LenEncoding as Unsigned>::USIZE;
 const MAC_LEN_USIZE: usize = <MacLen as Unsigned>::USIZE;
 
@@ -75,9 +71,7 @@ impl Encryption {
     self.invalid = true;
   }
 
-  pub(super) fn cipher(
-    &mut self,
-  ) -> io::Result<(impl use<> + StreamCipher, impl use<> + Mac<OutputSize = U32>)> {
+  pub(super) fn cipher(&mut self) -> io::Result<(impl use<> + StreamCipher, (u64, u64))> {
     if self.invalid {
       Err(io::Error::other("encryption requested after a fatal state was reached"))?;
     }
@@ -97,30 +91,25 @@ impl Encryption {
       }
     }
 
-    let mac = {
-      // Set the MAC key to the first 32 bytes of the first ChaCha20 block
+    let mac_key = {
+      // Set the MAC key to the first 16 bytes of the first ChaCha20 block
       const CHACHA_BLOCK_SIZE: usize = <<chacha20::ChaChaCore<
         chacha20::R20,
         chacha20::variants::Ietf,
       > as BlockSizeUser>::BlockSize as Unsigned>::USIZE;
       const {
-        let mac_key: MacKey = [0; _];
-        assert!(mac_key.len() <= CHACHA_BLOCK_SIZE);
+        assert!(16 <= CHACHA_BLOCK_SIZE);
       }
-      let mut mac_key: MacKey = [0; _];
-      chacha20.apply_keystream(&mut mac_key);
+      let mut k0 = [0; 8];
+      let mut k1 = [0; 8];
+      chacha20.apply_keystream(&mut k0);
+      chacha20.apply_keystream(&mut k1);
       chacha20.seek(CHACHA_BLOCK_SIZE);
 
-      match SimpleHmac::<Blake2b256>::new_from_slice(&mac_key) {
-        Ok(mac) => mac,
-        Err(e) => {
-          self.invalidate();
-          Err(io::Error::other(e))?
-        }
-      }
+      (u64::from_le_bytes(k0), u64::from_le_bytes(k1))
     };
 
-    Ok((chacha20, mac))
+    Ok((chacha20, mac_key))
   }
 
   pub(super) fn decrypt_now(&mut self) -> io::Result<()> {
@@ -129,13 +118,19 @@ impl Encryption {
 
     // Verify the MAC and decrypt the packet
     let packet: &_ = {
-      let (mut chacha20, mac) = self.cipher()?;
+      let (mut chacha20, mac_key) = self.cipher()?;
       let packet = &mut self.packet;
       let (packet, packet_mac): (&mut _, &mut _) =
         packet.split_last_chunk_mut::<MAC_LEN_USIZE>().unwrap();
       let packet_mac: &_ = packet_mac;
-      let mac = mac.chain_update(&*packet).finalize().into_bytes().split::<MacLen>().0;
-      if !bool::from(mac.ct_eq(packet_mac)) {
+
+      let mac = crate::siphash::hash::<2, 4>(mac_key, packet);
+      const {
+        assert!(MAC_LEN_USIZE == 16);
+      }
+      if !bool::from(
+        packet_mac[.. 8].ct_eq(&mac.0.to_le_bytes()) & packet_mac[8 ..].ct_eq(&mac.1.to_le_bytes()),
+      ) {
         self.invalidate();
         return Err(io::Error::other("MAC failed"));
       }
@@ -178,7 +173,7 @@ impl Encryption {
     debug_assert!(!self.packet_in_progress());
 
     {
-      let (mut chacha20, mac) = self.cipher()?;
+      let (mut chacha20, mac_key) = self.cipher()?;
 
       let (packet, mac_dst) = self.packet.split_last_chunk_mut::<MAC_LEN_USIZE>().unwrap();
       {
@@ -199,7 +194,13 @@ impl Encryption {
       }
 
       chacha20.apply_keystream(packet);
-      *mac_dst = mac.chain_update(packet).finalize().into_bytes().split::<MacLen>().0.into();
+
+      let mac = crate::siphash::hash::<2, 4>(mac_key, packet);
+      const {
+        assert!(MAC_LEN_USIZE == 16);
+      }
+      mac_dst[.. 8].copy_from_slice(&mac.0.to_le_bytes());
+      mac_dst[8 ..].copy_from_slice(&mac.1.to_le_bytes());
     }
 
     self.packet_progress = 0;

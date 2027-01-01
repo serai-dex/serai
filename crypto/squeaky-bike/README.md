@@ -254,24 +254,34 @@ includes the BIKE team:
 The confidentiality and indistinguishability of packets is achieved via their
 encryption with ChaCha20, as standardized in
 [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439.html). Its nonce is a simple
-counter incremented for each packet encrypted or decrypted, hence our lack of
-support for unreliable/unordered transports.
+counter incremented for each packet, hence our lack of support for
+unreliable/unordered transports.
+
+ChaCha20's first output block is reserved for authentication. Packets are
+encrypted/decrypted via XOR'ing the output starting from the _second_ output
+block with the plaintext/ciphertext. This methodology is as specified in
+[RFC 8439](https://www.rfc-editor.org/rfc/rfc8439.html) for ChaCha20's usage
+with the Poly1305 Message Authentication Code (though we do not use Poly1305).
 
 ### Authentication
 
-Message authentication is via HMAC, as specified in
-[RFC 2104](https://www.rfc-editor.org/rfc/rfc2104.html), with Blake2b-256.
-The usage of HMAC-Blake2b-256 is identical to the specified usage of Poly1305
-within RFC 8439, except only the ciphertext is hashed (without additional
-authenticated data, padding, or suffixing lengths). The output is then
-truncated to 128 bits.
+Message authentication is achieved with SipHash-2-4-128.
+[SipHash](https://eprint.iacr.org/2012/351) is extended to a 128-bit output as
+follows:
 
-#### Rationale
+- [At the start, XOR `v1` with the constant `0xee`](
+    https://github.com/veorq/SipHash/blob/32d067603b93b47828700880649198e0bfbbcffa//siphash.c#L112-L113
+  )
+- [When finalizing, XOR `v2` with `0xee` instead of `0xff`](
+    https://github.com/veorq/SipHash/blob/32d067603b93b47828700880649198e0bfbbcffa//siphash.c#L160-L163
+  )
+- [After the first 64-bit output, XOR `v1` with the constant `0xdd`, apply `d` rounds, and output
+  the 64-bit little-endian encoding of `v0 ^ v1 ^ v2 ^ v3`](
+    https://github.com/veorq/SipHash/blob/32d067603b93b47828700880649198e0bfbbcffa//siphash.c#L175-L182
+  )
 
-While Poly1305 is traditionally used with ChaCha20, it only targets up to
-106-bit security (which is less than our requirements). In the future,
-[SipHash-2-4-128](https://github.com/veorq/SipHash) is planned to be adopted
-instead, but this requires an implementation ready for cryptographic use.
+The first output block from ChaCha20's first 16 bytes are used as SipHash's
+key.
 
 ### Handshake
 
@@ -294,7 +304,9 @@ The output shared secret is the Blake2b-512 hash of the concatenation of:
 - the BIKE encapsulated key
 
 The first half of the digest is used as the encryption key for the dialer's
-messages, the second half as the encryption key for the listener's.
+packets, the second half as the encryption key for the listener's. The dialer's
+packets use a distinct counter than the listener's packets when determining the
+nonce to encrypt with.
 
 ### Packets
 
@@ -305,7 +317,7 @@ A packet is defined as 1 KiB (1,024 bytes).
 | len(Message) bytes | 1,006 - len(Message) bytes |    2 bytes   | 16 bytes |
 -----------------------------------------------------------------------------
 
-The "Message" field contains the message bytes.
+The "Message" field contains the message's bytes.
 
 The "Padding" field is the dynamically-sized padding to ensure the packet is
 1 KiB. It MAY contain any value and is ignored by the packet's recipient.
@@ -332,9 +344,9 @@ such buffer exists, maintaining backpressure and bounding memory use.
 Once 1,006 bytes of plaintext has been written, or as instructed to flush, a
 packet is created and sent across the underlying socket.
 
-Once 1 KiB (one packet) has been read, its MAC is checked, and the plaintext is
-decrypted. The length of the padding is checked before the "Message" field is
-yielded as the packet's plaintext.
+Once 1 KiB (one packet) has been read, its authentication is checked, and the
+plaintext is decrypted. The length of the padding is checked before the
+"Message" field is yielded as the packet's plaintext.
 
 ### Security Issues
 
