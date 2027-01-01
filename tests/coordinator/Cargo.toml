@@ -21,6 +21,7 @@ hex = "0.4"
 
 zeroize = { version = "1", default-features = false }
 rand_core = { version = "0.6", default-features = false }
+bitvec = { version = "1", default-features = false, features = ["alloc"] }
 
 blake2 = "0.11"
 
@@ -31,14 +32,17 @@ embedwards25519 = { path = "../../crypto/embedwards25519" }
 secq256k1 = { path = "../../crypto/secq256k1" }
 
 schnorrkel = "0.11"
-dkg = { path = "../../crypto/dkg", default-features = false, features = ["tests"] }
+dkg = { path = "../../crypto/dkg",  default-features = false }
 
 messages = { package = "serai-processor-messages", path = "../../processor/messages" }
 
-scale = { package = "parity-scale-codec", version = "3" }
-
 serai-client = { path = "../../substrate/client", features = ["serai"] }
+serai-abi = { path = "../../substrate/abi", version = "0.1", default-features = false, features = ["std"] }
 serai-message-queue = { path = "../../message-queue" }
+serai-message-queue-client = { path = "../../message-queue/client" }
+serai-cosign-types = { path = "../../coordinator/cosign/types" }
+
+sp-core = { git = "https://github.com/serai-dex/patch-polkadot-sdk" }
 
 borsh = { version = "1", features = ["de_strict_order"] }
 

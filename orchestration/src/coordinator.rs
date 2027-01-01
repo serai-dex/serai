@@ -53,6 +53,9 @@ RUN apt install -y ca-certificates
 COPY --from=builder --chown=coordinator /serai/bin/serai-coordinator /bin/
 COPY --from=builder --chown=coordinator /serai/AGPL-3.0 .
 
+# listen for environment variables from secret store
+EXPOSE 59119
+
 # Run coordinator
 CMD {env_vars_str} serai-coordinator
 "#
