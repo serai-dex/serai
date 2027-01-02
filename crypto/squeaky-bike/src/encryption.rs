@@ -303,3 +303,173 @@ impl Encryption {
     Ok(())
   }
 }
+
+#[test]
+fn test_increment_counter() {
+  let mut counter = Array::<u8, U16>::from_fn(|_| 0);
+  let mut counter_u32 = 0u32;
+  #[expect(clippy::checked_conversions)]
+  while counter_u32 <= u32::from(u16::MAX) {
+    counter_u32 += u32::from(BLOCKS_PER_PACKET);
+    let overflow = increment_counter(&mut counter);
+    assert!(!bool::from(overflow));
+    assert_eq!(&counter[.. 4], counter_u32.to_le_bytes());
+    for b in &counter[4 ..] {
+      assert_eq!(*b, 0);
+    }
+  }
+
+  counter.fill(0xff);
+  counter[0] = 0u8.wrapping_sub(2 * BLOCKS_PER_PACKET);
+  let overflow = increment_counter(&mut counter);
+  assert!(!bool::from(overflow));
+  let overflow = increment_counter(&mut counter);
+  assert!(bool::from(overflow));
+}
+
+#[test]
+fn test_apply_chacha20() {
+  use rand_core::{RngCore as _, OsRng};
+  use chacha20::cipher::StreamCipher as _;
+
+  let mut key = [0; 32];
+  OsRng.fill_bytes(&mut key);
+  let mut nonce = [0; 12];
+  OsRng.fill_bytes(&mut nonce);
+
+  // Run our `apply_chacha20` over a packet
+  let mut packet = [0; <PacketSize as Unsigned>::USIZE - MAC_LEN_USIZE];
+  let packet_mac = apply_chacha20(ChaCha20::new((&key).into(), (&nonce).into()), true, &mut packet);
+
+  // Run the provided `<ChaCha20 as StreamCipher>::apply_keystream`
+  {
+    let mut chacha20 = chacha20::ChaCha20::new((&key).into(), (&nonce).into());
+
+    let mut mac_key = [0; 16];
+    chacha20.apply_keystream(mac_key.as_mut());
+    assert_eq!(packet_mac, mac(&mac_key, &packet));
+
+    chacha20.apply_keystream(&mut packet);
+  }
+
+  // They should XOR back to 0
+  for b in &packet {
+    assert_eq!(*b, 0);
+  }
+}
+
+#[test]
+fn packet() {
+  use rand_core::{RngCore as _, OsRng};
+
+  let mut encryption_key = [0; 32];
+  OsRng.fill_bytes(&mut encryption_key);
+
+  let mut encrypt = Encryption::new((&encryption_key).into());
+  encrypt.packet_progress = <PacketSize as Unsigned>::U16;
+  let mut decrypt = Encryption::new((&encryption_key).into());
+  decrypt.message_progress = <MessageSize as Unsigned>::U16;
+  let mut counter_u32 = 0u32;
+
+  let mut message = [0; <MessageSize as Unsigned>::USIZE];
+  for message_len in 1 ..= <MessageSize as Unsigned>::U16 {
+    assert_eq!(encrypt.message_progress, 0);
+    assert_eq!(encrypt.packet_progress, <PacketSize as Unsigned>::U16);
+
+    assert_eq!(decrypt.message_progress, <MessageSize as Unsigned>::U16);
+    assert_eq!(decrypt.packet_progress, 0);
+
+    let message = &mut message[.. usize::from(message_len)];
+    OsRng.fill_bytes(message);
+    encrypt.message[.. usize::from(message_len)].copy_from_slice(message);
+    encrypt.message_progress = message_len;
+    let () = encrypt.encrypt_now().map_err(|EncryptionError| ()).unwrap();
+
+    assert_eq!(encrypt.message_progress, 0);
+    assert_eq!(encrypt.packet_progress, 0);
+    for b in &encrypt.message {
+      assert_eq!(*b, 0);
+    }
+
+    decrypt.packet.copy_from_slice(&encrypt.packet);
+    encrypt.packet_progress = <PacketSize as Unsigned>::U16;
+    decrypt.packet_progress = <PacketSize as Unsigned>::U16;
+
+    let () = decrypt.decrypt_now().map_err(|EncryptionError| ()).unwrap();
+    assert_eq!(decrypt.packet_progress, 0);
+    for b in &decrypt.packet {
+      assert_eq!(*b, 0);
+    }
+    assert_eq!(&decrypt.message[usize::from(decrypt.message_progress) ..], message);
+    decrypt.message_progress += message_len;
+
+    counter_u32 += u32::from(BLOCKS_PER_PACKET);
+    let check_counter = |counter: &[u8]| {
+      assert_eq!(&counter[.. 4], counter_u32.to_le_bytes());
+      for b in &counter[4 ..] {
+        assert_eq!(*b, 0);
+      }
+    };
+    check_counter(&encrypt.counter);
+    check_counter(&decrypt.counter);
+  }
+}
+
+#[test]
+fn packet_at_threshold() {
+  use rand_core::{RngCore as _, OsRng};
+
+  let mut encryption_key = [0; 32];
+  OsRng.fill_bytes(&mut encryption_key);
+
+  let mut encrypt = Encryption::new((&encryption_key).into());
+  encrypt.packet_progress = <PacketSize as Unsigned>::U16;
+  let mut decrypt = Encryption::new((&encryption_key).into());
+  decrypt.message_progress = <MessageSize as Unsigned>::U16;
+
+  let set_counter = |counter: &mut [u8]| {
+    counter[0] = 0u8.wrapping_sub(BLOCKS_PER_PACKET);
+    for b in &mut counter[1 ..] {
+      *b = 0xff;
+    }
+  };
+  set_counter(&mut encrypt.counter);
+  set_counter(&mut decrypt.counter);
+
+  // This packet should work
+  {
+    let mut message = [0; <MessageSize as Unsigned>::USIZE];
+    OsRng.fill_bytes(&mut message);
+
+    encrypt.message[.. usize::from(<MessageSize as Unsigned>::U16)].copy_from_slice(&message);
+    encrypt.message_progress = <MessageSize as Unsigned>::U16;
+    let () = encrypt.encrypt_now().map_err(|EncryptionError| ()).unwrap();
+
+    decrypt.packet.copy_from_slice(&encrypt.packet);
+    encrypt.packet_progress = <PacketSize as Unsigned>::U16;
+    decrypt.packet_progress = <PacketSize as Unsigned>::U16;
+
+    let () = decrypt.decrypt_now().map_err(|EncryptionError| ()).unwrap();
+    assert_eq!(&decrypt.message[usize::from(decrypt.message_progress) ..], message);
+    decrypt.message_progress += <MessageSize as Unsigned>::U16;
+  }
+
+  // The counter should have overflowed
+  let check_counter = |counter: &[u8]| {
+    for b in counter {
+      assert_eq!(*b, 0);
+    }
+  };
+  check_counter(&encrypt.counter);
+  check_counter(&decrypt.counter);
+
+  // Further encryptions should fail
+  assert!(bool::from(encrypt.invalid));
+  assert!(bool::from(decrypt.invalid));
+  encrypt.message_progress = <MessageSize as Unsigned>::U16;
+  assert!(matches!(encrypt.encrypt_now(), Err(EncryptionError)));
+  // This is necessary to attempt a further decryption, though it shouldn't be reachable between
+  // honest participants
+  decrypt.packet_progress = <PacketSize as Unsigned>::U16;
+  assert!(matches!(decrypt.decrypt_now(), Err(EncryptionError)));
+}

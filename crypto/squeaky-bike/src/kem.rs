@@ -161,3 +161,15 @@ impl Kem {
     )
   }
 }
+
+#[test]
+fn test() {
+  use rand_core::OsRng;
+
+  for _ in 0 .. 128 {
+    let (kem, dialer_packet) = Kem::dialer(OsRng);
+    let (listener_shared_secret, listener_packet) = Kem::listener(OsRng, dialer_packet);
+    let dialer_shared_secret = kem.shared_secret(listener_packet);
+    assert_eq!(listener_shared_secret, dialer_shared_secret);
+  }
+}

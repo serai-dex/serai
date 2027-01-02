@@ -519,3 +519,187 @@ impl<S: AsyncWrite> AsyncWrite for Channel<S> {
     }
   }
 }
+
+#[cfg(test)]
+#[tokio::test]
+async fn test() {
+  extern crate alloc;
+  use alloc::vec;
+  use rand_core::OsRng;
+
+  #[repr(transparent)]
+  struct UnwrapJoinHandle<T>(tokio::task::JoinHandle<T>);
+  impl<T> Future for UnwrapJoinHandle<T> {
+    type Output = T;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<T> {
+      match (unsafe { self.map_unchecked_mut(|Self(future)| future) }).poll(cx) {
+        Poll::Ready(result) => Poll::Ready(result.expect("failed to join task")),
+        Poll::Pending => Poll::Pending,
+      }
+    }
+  }
+  struct TokioSpawnBlocking;
+  impl SpawnBlocking for TokioSpawnBlocking {
+    type Future<R> = UnwrapJoinHandle<R>;
+    fn spawn_blocking<R: 'static + Send, F: 'static + Send + FnOnce() -> R>(
+      f: F,
+    ) -> Self::Future<R> {
+      UnwrapJoinHandle(tokio::task::spawn_blocking(f))
+    }
+  }
+
+  let mut context = Context::from_waker(Waker::noop());
+
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let listener_addr = listener.local_addr().unwrap();
+
+  for close_dialer in [false, true] {
+    let listener = listener.accept();
+    let dialer = tokio::net::TcpStream::connect(listener_addr);
+    let (listener, dialer) = tokio::join!(listener, dialer);
+    let listener = listener.unwrap().0;
+    let dialer = dialer.unwrap();
+
+    listener.set_nodelay(true).unwrap();
+    dialer.set_nodelay(true).unwrap();
+
+    // Wrap into `futures-io`
+    let listener = async_compat::Compat::new(listener);
+    let dialer = async_compat::Compat::new(dialer);
+
+    let dialer = Channel::new::<TokioSpawnBlocking>(OsRng, true, dialer);
+    let listener = Channel::new::<TokioSpawnBlocking>(OsRng, false, listener);
+    let (listener, dialer) = tokio::join!(listener, dialer);
+    let listener = listener.unwrap();
+    let dialer = dialer.unwrap();
+
+    assert_eq!(dialer.shared_secret(), listener.shared_secret());
+
+    let mut listener = core::pin::pin!(listener);
+    let mut dialer = core::pin::pin!(dialer);
+
+    {
+      let mut send = [0; 256];
+      OsRng.fill_bytes(&mut send);
+      let () = dialer.write_all(&send).await.unwrap();
+      {
+        let dialer = dialer.as_mut().project();
+        assert_eq!(dialer.dialer.message_progress, 256);
+        assert_eq!(dialer.dialer.packet_progress, <PacketSize as Unsigned>::U16);
+      }
+
+      // Writing `[]` returns `Ok(0)`
+      assert!(matches!(dialer.as_mut().poll_write(&mut context, &[]), Poll::Ready(Ok(0))));
+
+      let () = dialer.flush().await.unwrap();
+      {
+        let dialer = dialer.as_mut().project();
+        assert_eq!(dialer.dialer.message_progress, 0);
+        assert_eq!(dialer.dialer.packet_progress, <PacketSize as Unsigned>::U16);
+      }
+
+      assert_eq!(
+        listener.as_mut().project().dialer.message_progress,
+        <MessageSize as Unsigned>::U16
+      );
+      while listener.as_mut().project().dialer.message_progress !=
+        (<MessageSize as Unsigned>::U16 - 256)
+      {
+        assert_eq!(listener.read(&mut []).await.unwrap(), 0);
+      }
+
+      let mut recv = [0; 256];
+      assert_eq!(listener.read_exact(&mut recv).await.unwrap(), ());
+      assert_eq!(send, recv);
+    }
+
+    let mut dialer_listener_msg = vec![];
+    let mut listener_dialer_msg = vec![];
+    for _ in 0 .. 128 {
+      // Write to a channel
+      {
+        let (channel, existing_msg) = if (OsRng.next_u32() & 1) == 1 {
+          (&mut dialer, &mut dialer_listener_msg)
+        } else {
+          (&mut listener, &mut listener_dialer_msg)
+        };
+        let mut next =
+          vec![0; usize::try_from(OsRng.next_u64() % (2 * <PacketSize as Unsigned>::U64)).unwrap()];
+        OsRng.fill_bytes(&mut next);
+        let written = channel.write(&next).await.unwrap();
+        let next = &next[.. written];
+        let () = existing_msg.extend(next);
+
+        // Flush it a fraction of the time
+        let mask = (1 << 5) - 1;
+        assert_eq!(mask + 1, 32);
+        if (OsRng.next_u32() & mask) == 1 {
+          for _ in 0 .. 4 {
+            // Yield before each call to `poll` as `tokio` misbehaves
+            // if we don't return to the runtime often enough
+            tokio::task::yield_now().await;
+            match channel.as_mut().poll_flush(&mut context) {
+              Poll::Ready(result) => {
+                let () = result.unwrap();
+                break;
+              }
+              Poll::Pending => {}
+            }
+          }
+        }
+      }
+
+      // Read from a channel
+      {
+        let (channel, existing_msg) = if (OsRng.next_u32() & 1) == 1 {
+          (&mut dialer, &mut listener_dialer_msg)
+        } else {
+          (&mut listener, &mut dialer_listener_msg)
+        };
+        let mut next =
+          vec![0; usize::try_from(OsRng.next_u64() % (2 * <PacketSize as Unsigned>::U64)).unwrap()];
+        tokio::task::yield_now().await;
+        let read_len = match channel.as_mut().poll_read(&mut context, &mut next) {
+          Poll::Ready(read_len) => read_len.unwrap(),
+          Poll::Pending => 0,
+        };
+        let next = &next[.. read_len];
+        assert_eq!(&existing_msg[.. read_len], next);
+        *existing_msg = existing_msg[read_len ..].to_vec();
+      }
+    }
+
+    // We now close one of the channels, and expect the other channel to receive _all_ packets sent
+    let (closing, recipient, msg) = if close_dialer {
+      (&mut dialer, &mut listener, &mut dialer_listener_msg)
+    } else {
+      (&mut listener, &mut dialer, &mut listener_dialer_msg)
+    };
+    let mut closed = false;
+
+    while (!closed) || (!msg.is_empty()) {
+      if !closed {
+        tokio::task::yield_now().await;
+        match closing.as_mut().poll_close(&mut context) {
+          Poll::Ready(result) => {
+            let () = result.unwrap();
+            closed = true;
+          }
+          Poll::Pending => {}
+        }
+      }
+
+      if !msg.is_empty() {
+        let mut next = vec![0; msg.len()];
+        tokio::task::yield_now().await;
+        let read_len = match recipient.as_mut().poll_read(&mut context, &mut next) {
+          Poll::Ready(read_len) => read_len.unwrap(),
+          Poll::Pending => 0,
+        };
+        let next = &next[.. read_len];
+        assert_eq!(next, &msg[.. read_len]);
+        *msg = msg[read_len ..].to_vec();
+      }
+    }
+  }
+}

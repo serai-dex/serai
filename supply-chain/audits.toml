@@ -1183,6 +1183,11 @@ sound, and it appears to lack extensive testing, but the macro itself seems
 reasonable (even if using far too many dependencies) and the output safe.
 """
 
+[[audits.async-compat]]
+who = "Luke Parker <lukeparker5132@gmail.com>"
+criteria = "safe-to-run"
+version = "0.2.7"
+
 [[audits.aurora-engine-modexp]]
 who = "Luke Parker <lukeparker5132@gmail.com>"
 criteria = "safe-to-deploy"
