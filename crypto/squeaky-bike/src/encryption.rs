@@ -165,8 +165,8 @@ impl Encryption {
     encryption. This prevents further use of cryptography, i.e., continued encryption or decryption
     of further messages.
 
-    As practice, the underlying IO returning an error is not itself considered fatal. If the
-    transport does continue to misbheave, the cryptography will detect it, and a cryptographic
+    As a general practice, the underlying IO returning an error is not itself considered fatal. If
+    the transport does continue to misbehave, the cryptography will detect it, and a cryptographic
     error will be considered fatal.
   */
   #[must_use]

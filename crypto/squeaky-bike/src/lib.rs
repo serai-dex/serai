@@ -49,7 +49,7 @@ pin_project_lite::pin_project! {
     dialer: Encryption,
     listener: Encryption,
     #[pin]
-    transport: S,
+    socket: S,
   }
 }
 
@@ -69,29 +69,29 @@ pub trait SpawnBlocking {
 }
 
 impl<S: Unpin + AsyncRead + AsyncWrite> Channel<S> {
-  /// Layer encryption onto this transport.
+  /// Layer encryption onto this 'socket'.
   ///
   /// `E` will be used to perform the key exchange that secures this connection.
   pub async fn new<E: SpawnBlocking>(
     rng: impl 'static + Send + RngCore + CryptoRng,
     is_dialer: bool,
-    mut transport: S,
+    mut socket: S,
   ) -> io::Result<Self> {
     let shared_secret = {
       if is_dialer {
         let (key_exchange, mut key_exchange_packet) =
           E::spawn_blocking(move || Kem::dialer(rng)).await;
-        transport.write_all(&key_exchange_packet).await?;
-        transport.flush().await?;
-        transport.read_exact(&mut key_exchange_packet).await?;
+        socket.write_all(&key_exchange_packet).await?;
+        socket.flush().await?;
+        socket.read_exact(&mut key_exchange_packet).await?;
         E::spawn_blocking(move || key_exchange.shared_secret(key_exchange_packet)).await
       } else {
         let mut key_exchange_packet: KemPacket = [0; _];
-        transport.read_exact(&mut key_exchange_packet).await?;
+        socket.read_exact(&mut key_exchange_packet).await?;
         let (shared_secret, key_exchange_packet) =
           E::spawn_blocking(move || Kem::listener(rng, key_exchange_packet)).await;
-        transport.write_all(&key_exchange_packet).await?;
-        transport.flush().await?;
+        socket.write_all(&key_exchange_packet).await?;
+        socket.flush().await?;
         shared_secret
       }
     };
@@ -108,7 +108,7 @@ impl<S: Unpin + AsyncRead + AsyncWrite> Channel<S> {
       listener.packet_progress = <PacketSize as Unsigned>::U16;
     }
 
-    Ok(Self { is_dialer, shared_secret, dialer, listener, transport })
+    Ok(Self { is_dialer, shared_secret, dialer, listener, socket })
   }
 
   /// The shared secret which secures this connection.
@@ -124,21 +124,22 @@ struct Progress {
 impl<S: AsyncRead> Channel<S> {
   /// Progress the encryption layer's reader.
   ///
-  /// This will read from the underlying transport to the buffered packet, and if there's no
-  /// message in progress but a complete packet, decrypt it into a message.
+  /// This will read from the underlying socket to the buffered packet, and if there's no message
+  /// in progress but a complete packet, decrypt it into a message.
   ///
-  /// This schedules a wake-up if the underlying call to `poll_read` does, or if it would make
+  /// This schedules a wake-up if the underlying call to `poll_read` does or if this would make
   /// progress if immediately called again.
   fn progress_reader(self: Pin<&mut Self>, cx: &mut Context<'_>) -> io::Result<Progress> {
     let projection = self.project();
     let encryption: &mut Encryption =
       if *projection.is_dialer { projection.listener } else { projection.dialer };
 
-    // If we can read from the underlying transport, do so
+    // If we can read from the underlying socket, do so
     let mut poll_read_scheduled_wake_up = false;
     if encryption.packet_in_progress() {
       let remaining = &mut encryption.packet[usize::from(encryption.packet_progress) ..];
-      let read_len = match projection.transport.poll_read(cx, remaining) {
+      let remaining_len = remaining.len();
+      let read_len = match projection.socket.poll_read(cx, remaining) {
         Poll::Ready(Ok(read_len)) => {
           /*
             `futures_io::{AsyncRead, AsyncWrite}` do not specify a way of handling EOF. The
@@ -154,7 +155,7 @@ impl<S: AsyncRead> Channel<S> {
 
             However, `tokio::{AsyncRead, AsyncWrite}` explicitly considers `Ok(0)` as the signifier
             for EOF (unless the buffer to read into is empty, which is not the case here).
-            `libp2p-tcp`, at this time, maps `tokio::tcp::TcpStream` _directly_ from `tokio`'s APIs
+            `libp2p-tcp`, at this time, maps `tokio::net::TcpStream` _directly_ from `tokio`'s APIs
             to `future-io`'s, propagating this design choice (despite the incoherent traits):
 
             https://github.com/libp2p/rust-libp2p/issues/6907
@@ -174,6 +175,8 @@ impl<S: AsyncRead> Channel<S> {
             it, we hopefully still successfully communicate the end of the socket's validity.
           */
           if read_len == 0 {
+            // Invalidate further operations because the socket is misbehaving and unreliable
+            let EncryptionError = encryption.invalidate();
             Err(io::Error::other("`AsyncRead` implementation returned `Ok(0)` (EOF?)"))?;
           }
           read_len
@@ -184,9 +187,9 @@ impl<S: AsyncRead> Channel<S> {
         }
         Poll::Ready(Err(e)) => Err(e)?,
       };
-      if read_len > remaining.len() {
+      if read_len > remaining_len {
         let EncryptionError = encryption.invalidate();
-        Err(io::Error::other("read more bytes than in buffer"))?;
+        Err(io::Error::other("socket read more bytes than in buffer"))?;
       }
       encryption.packet_progress += u16::try_from(read_len).unwrap();
     }
@@ -200,8 +203,7 @@ impl<S: AsyncRead> Channel<S> {
 
     let mut scheduled_wake_up = poll_read_scheduled_wake_up;
     // If we can read more of the message, wake ourselves back up
-    if (!scheduled_wake_up) && (usize::from(encryption.message_progress) < encryption.message.len())
-    {
+    if usize::from(encryption.message_progress) < encryption.message.len() {
       cx.waker().wake_by_ref();
       scheduled_wake_up = true;
     }
@@ -229,10 +231,10 @@ impl<S: AsyncRead> AsyncBufRead for Channel<S> {
     }
 
     /*
-      Make progress with the underlying transport.
+      Make progress with the underlying socket.
 
-      This function only schedules a wake-up if this function returns pending. To still make
-      progress on the underlying transport, despite how it may wish to schedule a wake-up, we
+      This function only schedules a wake-up if this function returns `Poll::Pending`. To still
+      make progress on the underlying socket, despite how it may wish to schedule a wake-up, we
       give it the NOP waker so any wake-ups it schedules are irrelevant.
     */
     let Progress { scheduled_wake_up: _ } =
@@ -254,8 +256,8 @@ impl<S: AsyncRead> AsyncBufRead for Channel<S> {
     let projection = self.as_mut().project();
     let encryption: &mut Encryption =
       if *projection.is_dialer { projection.listener } else { projection.dialer };
-
     let buf = &encryption.message[usize::from(encryption.message_progress) ..];
+
     assert!(bytes <= buf.len(), "consuming more bytes than in buffer");
     // Safe since `buf.len() <= encryption.message.len() <= u16::MAX`
     let bytes = u16::try_from(bytes).unwrap();
@@ -291,23 +293,25 @@ impl<S: AsyncRead> AsyncRead for Channel<S> {
 impl<S: AsyncWrite> Channel<S> {
   /// Progress the encryption layer's writer.
   ///
-  /// This will write a buffered packet to the underlying transport, and if there's no packet in
+  /// This will write a buffered packet to the underlying socket, and if there's no packet in
   /// progress but a ready message, encrypt it into a packet.
   ///
-  /// This schedules a wake-up if the underlying call to `poll_write` does, or if it would make
+  /// This schedules a wake-up if the underlying call to `poll_write` does or if it would make
   /// progress if immediately called again.
   fn progress_writer(self: Pin<&mut Self>, cx: &mut Context<'_>) -> io::Result<Progress> {
     let projection = self.project();
     let encryption: &mut Encryption =
       if *projection.is_dialer { projection.dialer } else { projection.listener };
 
-    // If we can write to the underlying transport, do so
+    // If we can write to the underlying socket, do so
     let mut poll_write_scheduled_wake_up = false;
     if encryption.packet_in_progress() {
       let remaining = &mut encryption.packet[usize::from(encryption.packet_progress) ..];
-      let written_len = match projection.transport.poll_write(cx, remaining) {
+      let remaining_len = remaining.len();
+      let written_len = match projection.socket.poll_write(cx, remaining) {
         Poll::Ready(Ok(written_len)) => {
           if written_len == 0 {
+            let EncryptionError = encryption.invalidate();
             Err(io::Error::other("`AsyncWrite` implementation returned `Ok(0)` (EOF?)"))?;
           }
           written_len
@@ -318,7 +322,7 @@ impl<S: AsyncWrite> Channel<S> {
         }
         Poll::Ready(Err(e)) => Err(e)?,
       };
-      if written_len > remaining.len() {
+      if written_len > remaining_len {
         let EncryptionError = encryption.invalidate();
         Err(io::Error::other("wrote more bytes than in buffer"))?;
       }
@@ -333,7 +337,7 @@ impl<S: AsyncWrite> Channel<S> {
     }
 
     let mut scheduled_wake_up = poll_write_scheduled_wake_up;
-    // If we can write more of the message, wake ourselves back up
+    // If we can write more of the packet, wake ourselves back up
     if (!poll_write_scheduled_wake_up) && encryption.packet_in_progress() {
       cx.waker().wake_by_ref();
       scheduled_wake_up = true;
@@ -366,11 +370,7 @@ impl<S: AsyncWrite> AsyncWrite for Channel<S> {
       0
     };
 
-    if bytes_written == 0 {
-      if buf.is_empty() {
-        return Poll::Ready(Ok(0));
-      }
-
+    if (bytes_written == 0) && (!buf.is_empty()) {
       match self.progress_writer(cx) {
         Err(e) => return Poll::Ready(Err(e)),
         Ok(Progress { scheduled_wake_up: true }) => {}
@@ -378,25 +378,37 @@ impl<S: AsyncWrite> AsyncWrite for Channel<S> {
           cx.waker().wake_by_ref();
         }
       }
-      Poll::Pending
-    } else {
-      /*
-        Make progress with the underlying transport.
-
-        This function only schedules a wake-up if this function returns pending. To still make
-        progress on the underlying transport, despite how it may wish to schedule a wake-up, we
-        give it the NOP waker so any wake-ups it schedules are irrelevant.
-      */
-      Poll::Ready(
-        self
-          .progress_writer(&mut Context::from_waker(Waker::noop()))
-          .map(|Progress { scheduled_wake_up: _ }| bytes_written),
-      )
+      return Poll::Pending;
     }
+
+    let Progress { scheduled_wake_up: _ } =
+      match self.progress_writer(&mut Context::from_waker(Waker::noop())) {
+        Ok(progress) => progress,
+        Err(e) => return Poll::Ready(Err(e)),
+      };
+
+    /*
+      Make progress with the underlying socket.
+
+      This function only schedules a wake-up if this function returns `Poll::Pending`. To still
+      make progress on the underlying socket, despite how it may wish to schedule a wake-up, we
+      give it the NOP waker so any wake-ups it schedules are irrelevant.
+    */
+    Poll::Ready(Ok(bytes_written))
   }
 
+  /// If there were bytes written but a complete packet (one with no padding) cannot be formed yet,
+  /// this will force the creation of an incomplete packet
+  /// _so long as there isn't an existing packet still being sent_.
   fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
     let projection = self.as_mut().project();
+
+    // Flush the underlying socket
+    let poll_flush_result = match projection.socket.poll_flush(cx) {
+      Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
+      result @ (Poll::Ready(Ok(())) | Poll::Pending) => result,
+    };
+
     let encryption: &mut Encryption =
       if *projection.is_dialer { projection.dialer } else { projection.listener };
     let packet_in_progress = encryption.packet_in_progress();
@@ -421,22 +433,42 @@ impl<S: AsyncWrite> AsyncWrite for Channel<S> {
         cx.waker().wake_by_ref();
         Poll::Pending
       }
-      // If we have no packet in progress nor partial message,flush the underlying transport
-      (false, false) => projection.transport.poll_flush(cx),
+      // If we have nothing else to flush ourselves (no packet in progress nor partial message),
+      // our result is the result of flushing the underlying the socket
+      (false, false) => poll_flush_result,
     }
   }
 
+  /// This will flush _itself_ before close. This guarantees:
+  ///
+  /// - All bytes written have been turned into packets.
+  /// - All packets have been written to the underlying socket.
+  ///
+  /// It DOES NOT guarantee the underlying socket has been flushed before being closed. That
+  /// behavior is dependent on the socket's implementation of [`AsyncWrite::poll_close`].
+  /*
+    If we were to flush the underlying socket before close, we'd have to track what state of
+    closing we're in. With only the current variables and available functions, we have no way to
+    determine if the underlying socket is flushed without calling its `poll_flush`, but we do not
+    want to call its `poll_flush` if we've already called it's `poll_close` before.
+
+    Instead of storing the extra state for this, we solely provide our behavior of
+    flush-ourselves-on-close and we leave its behavior as-is. If it also implements flush-on-close,
+    then the summary result will be flush-on-close.
+  */
   fn poll_close(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
     let encryption: &Encryption = if self.is_dialer { &self.dialer } else { &self.listener };
+    let packet_in_progress = encryption.packet_in_progress();
+    let partial_message = encryption.message_progress != 0;
 
-    // If we have a packet or message in progress, flush before close
-    if encryption.packet_in_progress() || (encryption.message_progress != 0) {
+    if packet_in_progress || partial_message {
       match self.as_mut().poll_flush(cx) {
         Poll::Ready(Ok(())) => {}
         Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
         Poll::Pending => return Poll::Pending,
       }
     }
-    self.project().transport.poll_close(cx)
+
+    self.project().socket.poll_close(cx)
   }
 }
