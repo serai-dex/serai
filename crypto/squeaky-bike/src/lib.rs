@@ -38,18 +38,54 @@ fn encryption_to_io_error(EncryptionError: EncryptionError) -> io::Error {
   io::Error::other("cryptography failure (opaque)")
 }
 
+mod socket_with_deferred_err {
+  use core::pin::Pin;
+  use std::io::Error;
+
+  pin_project_lite::pin_project! {
+    pub(super) struct Socket<S> {
+      #[pin]
+      socket: S,
+      deferred_error: Option<Error>,
+    }
+  }
+
+  impl<S> Socket<S> {
+    pub(super) fn new(socket: S) -> Self {
+      Socket { socket, deferred_error: None }
+    }
+
+    pub(super) fn socket(self: Pin<&mut Self>) -> Result<Pin<&mut S>, Error> {
+      let projection = self.project();
+      if let Some(e) = projection.deferred_error.take() {
+        return Err(e);
+      }
+      Ok(projection.socket)
+    }
+
+    pub(super) fn defer_err(self: Pin<&mut Self>, error: Error) {
+      *self.project().deferred_error = Some(error);
+    }
+  }
+}
+use socket_with_deferred_err::Socket;
+
 pin_project_lite::pin_project! {
   /// A Squeaky Bike channel.
   ///
   /// This is the result of a handshake, with all bytes written/read authenticated, confidential,
   /// and indistinguishable per the Squeaky Bike specification.
+  ///
+  /// IO calls _may_ defer their errors to later IO calls, if the immediate operation can still
+  /// successfully complete. This means `<Channel as AsyncRead>::poll_read` MAY return a deferred
+  /// error from a prior call to `<Channel as AsyncWrite>::poll_write`.
   pub struct Channel<S> {
     is_dialer: bool,
     shared_secret: SharedSecret,
     dialer: Encryption,
     listener: Encryption,
     #[pin]
-    socket: S,
+    socket: Socket<S>,
   }
 }
 
@@ -108,6 +144,8 @@ impl<S: Unpin + AsyncRead + AsyncWrite> Channel<S> {
       listener.packet_progress = <PacketSize as Unsigned>::U16;
     }
 
+    let socket = Socket::new(socket);
+
     Ok(Self { is_dialer, shared_secret, dialer, listener, socket })
   }
 
@@ -139,7 +177,7 @@ impl<S: AsyncRead> Channel<S> {
     if encryption.packet_in_progress() {
       let remaining = &mut encryption.packet[usize::from(encryption.packet_progress) ..];
       let remaining_len = remaining.len();
-      let read_len = match projection.socket.poll_read(cx, remaining) {
+      let read_len = match projection.socket.socket()?.poll_read(cx, remaining) {
         Poll::Ready(Ok(read_len)) => {
           /*
             `futures_io::{AsyncRead, AsyncWrite}` do not specify a way of handling EOF. The
@@ -236,12 +274,15 @@ impl<S: AsyncRead> AsyncBufRead for Channel<S> {
       This function only schedules a wake-up if this function returns `Poll::Pending`. To still
       make progress on the underlying socket, despite how it may wish to schedule a wake-up, we
       give it the NOP waker so any wake-ups it schedules are irrelevant.
+
+      As this is solely to relieve pressure on the socket (as we do already have a non-empty buffer
+      to return), if an error occurs, we defer it. This ensures an error with the socket for data
+      _after_ this message doesn't prevent accessing this successfully received message.
     */
-    let Progress { scheduled_wake_up: _ } =
-      match self.as_mut().progress_reader(&mut Context::from_waker(Waker::noop())) {
-        Ok(progress) => progress,
-        Err(e) => return Poll::Ready(Err(e)),
-      };
+    match self.as_mut().progress_reader(&mut Context::from_waker(Waker::noop())) {
+      Ok(Progress { scheduled_wake_up: _ }) => {}
+      Err(e) => self.as_mut().project().socket.defer_err(e),
+    }
 
     let projection = self.project();
     let encryption: &mut Encryption =
@@ -308,7 +349,7 @@ impl<S: AsyncWrite> Channel<S> {
     if encryption.packet_in_progress() {
       let remaining = &mut encryption.packet[usize::from(encryption.packet_progress) ..];
       let remaining_len = remaining.len();
-      let written_len = match projection.socket.poll_write(cx, remaining) {
+      let written_len = match projection.socket.socket()?.poll_write(cx, remaining) {
         Poll::Ready(Ok(written_len)) => {
           if written_len == 0 {
             let EncryptionError = encryption.invalidate();
@@ -381,11 +422,10 @@ impl<S: AsyncWrite> AsyncWrite for Channel<S> {
       return Poll::Pending;
     }
 
-    let Progress { scheduled_wake_up: _ } =
-      match self.progress_writer(&mut Context::from_waker(Waker::noop())) {
-        Ok(progress) => progress,
-        Err(e) => return Poll::Ready(Err(e)),
-      };
+    match self.as_mut().progress_writer(&mut Context::from_waker(Waker::noop())) {
+      Ok(Progress { scheduled_wake_up: _ }) => {}
+      Err(e) => self.as_mut().project().socket.defer_err(e),
+    }
 
     /*
       Make progress with the underlying socket.
@@ -404,7 +444,11 @@ impl<S: AsyncWrite> AsyncWrite for Channel<S> {
     let projection = self.as_mut().project();
 
     // Flush the underlying socket
-    let poll_flush_result = match projection.socket.poll_flush(cx) {
+    let socket = match projection.socket.socket() {
+      Ok(socket) => socket,
+      Err(e) => return Poll::Ready(Err(e)),
+    };
+    let poll_flush_result = match socket.poll_flush(cx) {
       Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
       result @ (Poll::Ready(Ok(())) | Poll::Pending) => result,
     };
@@ -469,6 +513,9 @@ impl<S: AsyncWrite> AsyncWrite for Channel<S> {
       }
     }
 
-    self.project().socket.poll_close(cx)
+    match self.project().socket.socket() {
+      Ok(socket) => socket.poll_close(cx),
+      Err(e) => Poll::Ready(Err(e)),
+    }
   }
 }
