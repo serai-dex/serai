@@ -306,10 +306,12 @@ packets, the second half as the encryption key for the listener's.
 
 A packet is defined as 1 KiB (1,024 bytes).
 
+```
 -----------------------------------------------------------------------------
 |       Message      |           Padding          | len(Message) |    MAC   |
 | len(Message) bytes | 1,006 - len(Message) bytes |    2 bytes   | 16 bytes |
 -----------------------------------------------------------------------------
+```
 
 The "Message" field contains the message's bytes.
 
@@ -319,13 +321,13 @@ The "Padding" field is the dynamically-sized padding to ensure the packet is
 The `len(Message)` field is the 2-byte little-endian encoding of
 `len(Message)`, where `1 <= len(Message) <= 1006`.
 
-Encryption is:
+Encryption:
 
 - Set the SipHash key to the first 16 bytes of output from ChaCha20
 - XOR the packet, excluding its MAC field, with the rest of the ChaCha20 output
 - Set the MAC field to the SipHash of the packet, excluding its MAC field
 
-Decryption is:
+Decryption:
 
 - Set the SipHash key to the first 16 bytes of output from ChaCha20
 - Set the MAC field to the SipHash of the packet, excluding its MAC field
@@ -335,7 +337,7 @@ Each packet consumes 16 blocks of output from the relevant
 ChaCha20 encryption key.
 
 If any MAC field is not equal to the expected value, the packet's message
-MUST NOT be yielded by the channel, and the channel MUST NOT yield _any_
+MUST NOT be yielded by the channel and the channel MUST NOT yield _any_
 further messages.
 
 ### Implementation
