@@ -18,7 +18,7 @@ use hybrid_array::{
 
 use rand_core::{RngCore, CryptoRng};
 
-use futures_util::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
+use futures_util::{AsyncRead, AsyncBufRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 
 mod kem;
 use kem::{SharedSecret, KemPacket, Kem};
@@ -210,32 +210,14 @@ impl<S: AsyncRead> Channel<S> {
   }
 }
 
-impl<S: AsyncRead> AsyncRead for Channel<S> {
-  fn poll_read(
-    mut self: Pin<&mut Self>,
-    cx: &mut Context<'_>,
-    buf: &mut [u8],
-  ) -> Poll<io::Result<usize>> {
+impl<S: AsyncRead> AsyncBufRead for Channel<S> {
+  fn poll_fill_buf(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<&[u8]>> {
     let projection = self.as_mut().project();
     let encryption: &mut Encryption =
       if *projection.is_dialer { projection.listener } else { projection.dialer };
+    let buf = &encryption.message[usize::from(encryption.message_progress) ..];
 
-    // If we can yield from our message, do so
-    let bytes_yielded = if usize::from(encryption.message_progress) < encryption.message.len() {
-      let remaining = &encryption.message[usize::from(encryption.message_progress) ..];
-      let bytes_to_yield = buf.len().min(remaining.len());
-      buf[.. bytes_to_yield].copy_from_slice(&remaining[.. bytes_to_yield]);
-      encryption.message_progress += u16::try_from(bytes_to_yield).unwrap();
-      bytes_to_yield
-    } else {
-      0
-    };
-
-    if bytes_yielded == 0 {
-      if buf.is_empty() {
-        return Poll::Ready(Ok(0));
-      }
-
+    if buf.is_empty() {
       match self.progress_reader(cx) {
         Err(e) => return Poll::Ready(Err(e)),
         Ok(Progress { scheduled_wake_up: true }) => {}
@@ -243,21 +225,66 @@ impl<S: AsyncRead> AsyncRead for Channel<S> {
           cx.waker().wake_by_ref();
         }
       }
-      Poll::Pending
-    } else {
-      /*
-        Make progress with the underlying transport.
-
-        This function only schedules a wake-up if this function returns pending. To still make
-        progress on the underlying transport, despite how it may wish to schedule a wake-up, we
-        give it the NOP waker so any wake-ups it schedules are irrelevant.
-      */
-      Poll::Ready(
-        self
-          .progress_reader(&mut Context::from_waker(Waker::noop()))
-          .map(|Progress { scheduled_wake_up: _ }| bytes_yielded),
-      )
+      return Poll::Pending;
     }
+
+    /*
+      Make progress with the underlying transport.
+
+      This function only schedules a wake-up if this function returns pending. To still make
+      progress on the underlying transport, despite how it may wish to schedule a wake-up, we
+      give it the NOP waker so any wake-ups it schedules are irrelevant.
+    */
+    let Progress { scheduled_wake_up: _ } =
+      match self.as_mut().progress_reader(&mut Context::from_waker(Waker::noop())) {
+        Ok(progress) => progress,
+        Err(e) => return Poll::Ready(Err(e)),
+      };
+
+    let projection = self.project();
+    let encryption: &mut Encryption =
+      if *projection.is_dialer { projection.listener } else { projection.dialer };
+    let buf = &encryption.message[usize::from(encryption.message_progress) ..];
+
+    Poll::Ready(Ok(buf))
+  }
+
+  /// `bytes` MUST be less than the amount of bytes remaining in the current buffer.
+  fn consume(mut self: Pin<&mut Self>, bytes: usize) {
+    let projection = self.as_mut().project();
+    let encryption: &mut Encryption =
+      if *projection.is_dialer { projection.listener } else { projection.dialer };
+
+    let buf = &encryption.message[usize::from(encryption.message_progress) ..];
+    assert!(bytes <= buf.len(), "consuming more bytes than in buffer");
+    // Safe since `buf.len() <= encryption.message.len() <= u16::MAX`
+    let bytes = u16::try_from(bytes).unwrap();
+    encryption.message_progress += bytes;
+  }
+}
+
+impl<S: AsyncRead> AsyncRead for Channel<S> {
+  fn poll_read(
+    mut self: Pin<&mut Self>,
+    cx: &mut Context<'_>,
+    buf: &mut [u8],
+  ) -> Poll<io::Result<usize>> {
+    let remaining = match self.as_mut().poll_fill_buf(cx) {
+      Poll::Ready(Ok(buf)) => buf,
+      Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
+      Poll::Pending => {
+        if buf.is_empty() {
+          return Poll::Ready(Ok(0));
+        }
+        return Poll::Pending;
+      }
+    };
+
+    let bytes_to_yield = buf.len().min(remaining.len());
+    buf[.. bytes_to_yield].copy_from_slice(&remaining[.. bytes_to_yield]);
+    self.consume(bytes_to_yield);
+
+    Poll::Ready(Ok(bytes_to_yield))
   }
 }
 
@@ -317,6 +344,8 @@ impl<S: AsyncWrite> Channel<S> {
 }
 
 impl<S: AsyncWrite> AsyncWrite for Channel<S> {
+  /// The underlying socket will only be written to once a complete packet (one with no padding)
+  /// can be formed _regardless of how long data has been in the write buffer_.
   fn poll_write(
     mut self: Pin<&mut Self>,
     cx: &mut Context<'_>,
